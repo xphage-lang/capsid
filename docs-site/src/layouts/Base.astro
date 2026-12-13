@@ -1,0 +1,104 @@
+---
+interface Props { title: string; description?: string }
+const { title, description = "Capsid — the official XPhage IDE" } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const nav = [
+  ["Install", `${base}/install/`],
+  ["Project", `${base}/project/`],
+  ["Editor", `${base}/editor/`],
+  ["Build & run", `${base}/build-run/`],
+  ["XPM panel", `${base}/xpm/`],
+  ["Shortcuts", `${base}/shortcuts/`],
+  ["Tri-modular", `${base}/tri-modular/`],
+  ["FAQ", `${base}/faq/`],
+];
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content={description} />
+  <title>{title} — Capsid</title>
+  <link rel="icon" href={`${base}/capsid-logo.webp`} />
+  <style>
+    :root {
+      --bg: #0d0d1a; --surface: #14161f; --border: #2a2e40;
+      --text: #e6e9f2; --muted: #a7aec2; --accent: #b9a7ff; --info: #7ee8fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 16px/1.65 -apple-system, "Segoe UI", Inter, sans-serif;
+    }
+    header {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 14px 24px; border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    header img { width: 32px; height: 32px; border-radius: 8px; }
+    header .brand { font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    nav { display: flex; gap: 16px; flex-wrap: wrap; margin-left: auto; }
+    nav a { color: var(--muted); text-decoration: none; font-size: 14px; }
+    nav a:hover { color: var(--accent); }
+    main { max-width: 820px; margin: 0 auto; padding: 40px 24px 64px; }
+    h1 { font-size: 34px; line-height: 1.2; margin: 0 0 16px; }
+    h2 { font-size: 22px; margin: 36px 0 10px; }
+    p, li { color: var(--muted); }
+    strong { color: var(--text); }
+    a { color: var(--info); }
+    code {
+      font-family: "JetBrains Mono", monospace; font-size: 0.92em;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 4px; padding: 1px 5px; color: var(--text);
+    }
+    pre {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 16px; overflow-x: auto;
+    }
+    pre code { border: 0; padding: 0; background: none; }
+    table { border-collapse: collapse; width: 100%; margin: 16px 0; }
+    th, td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; }
+    th { background: var(--surface); }
+    td { color: var(--muted); }
+    footer {
+      border-top: 1px solid var(--border); padding: 28px 24px;
+      color: var(--muted); font-size: 14px; background: var(--surface);
+    }
+    footer .cols { max-width: 820px; margin: 0 auto; display: flex; gap: 40px; flex-wrap: wrap; }
+    footer a { color: var(--muted); text-decoration: none; display: block; margin: 4px 0; }
+    footer a:hover { color: var(--accent); }
+    footer h3 { color: var(--text); font-size: 14px; margin: 0 0 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <img src={`${base}/capsid-logo.webp`} alt="" />
+    <a class="brand" href={`${base}/`}>Capsid</a>
+    <nav>{nav.map(([label, href]) => <a href={href}>{label}</a>)}</nav>
+  </header>
+  <main><slot /></main>
+  <footer>
+    <div class="cols">
+      <div>
+        <h3>Capsid</h3>
+        <a href={`${base}/install/`}>Install</a>
+        <a href={`${base}/editor/`}>Editor guide</a>
+        <a href={`${base}/faq/`}>FAQ</a>
+      </div>
+      <div>
+        <h3>XPhage</h3>
+        <a href="https://xphage-lang.github.io/">Website</a>
+        <a href="https://xphage-lang.github.io/book/">The XPhage Book</a>
+        <a href="https://xphage-lang.github.io/Spore">Spore packages</a>
+      </div>
+      <div>
+        <h3>Project</h3>
+        <a href="https://github.com/xphage-lang/capsid">GitHub</a>
+        <a href="https://github.com/xphage-lang/XPhage">Compiler</a>
+        <p>An AeonCoreX project. AGPL-3.0.</p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

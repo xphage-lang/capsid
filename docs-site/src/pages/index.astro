@@ -1,0 +1,21 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="The official XPhage IDE">
+  <h1>Capsid — the official XPhage IDE</h1>
+  <p>Capsid is an Xcode-style project build environment for
+  <strong>XPhage</strong>, built stage by stage. The editor core ships
+  first: a professional Monaco editor with tri-modular awareness,
+  the real <code>xphage lsp</code> language server, and Run/Build
+  across every backend — transpiler, XIL, LLVM, and native.</p>
+  <p>The shell is Tauri (Rust glue) + Monaco (TypeScript). The brain
+  is the XPhage ecosystem itself: compiler, language server,
+  formatter, and XPM. Capsid contains no language logic of its own,
+  so what the editor shows is what the compiler does.</p>
+  <h2>Start here</h2>
+  <ul>
+    <li><a href="install/">Install Capsid and the toolchain</a></li>
+    <li><a href="project/">Create your first project</a></li>
+    <li><a href="tri-modular/">Understand .xh / .xui / .xp0</a></li>
+  </ul>
+</Base>

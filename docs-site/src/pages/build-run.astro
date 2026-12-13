@@ -1,0 +1,15 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="Build & run">
+  <h1>Build &amp; run</h1>
+  <p>Pick a backend in the toolbar — <strong>transpiler</strong>,
+  <strong>XIL</strong>, <strong>LLVM</strong>, or
+  <strong>native</strong> (xil-native) — then Run
+  (<code>Ctrl+Enter</code>) or Build. Output shows the backend and
+  exit code; diagnostics land in Problems with their XP codes.</p>
+  <p>All backends must agree: a program that behaves differently per
+  backend is a compiler bug, and Capsid makes checking that one
+  click. The debugger (DAP) is the next build-environment stage;
+  this stage does not pretend to have one.</p>
+</Base>

@@ -1,0 +1,19 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="FAQ">
+  <h1>FAQ</h1>
+  <h2>Is Capsid a VS Code fork?</h2>
+  <p>No. Capsid is a Tauri + Monaco application whose language
+  brain is the XPhage compiler itself (<code>xphage lsp</code>,
+  <code>xphage fmt</code>, XPM). A VS Code extension also exists
+  for people who prefer that editor.</p>
+  <h2>Which platforms?</h2>
+  <p>Windows, macOS (arm64), and Linux desktop in this stage.
+  Mobile build arrives together with Fusion UI — there is no
+  mobile placeholder.</p>
+  <h2>Does Capsid need the toolchain installed?</h2>
+  <p>Yes: <code>xforge install</code> provides the compiler and
+  XPM. Capsid deliberately contains no second copy of the
+  language logic.</p>
+</Base>

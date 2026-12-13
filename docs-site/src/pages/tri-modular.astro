@@ -1,0 +1,17 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="Tri-modular">
+  <h1>Tri-modular architecture</h1>
+  <p>XPhage projects split into three layers by file extension:</p>
+  <table>
+    <tr><th>Extension</th><th>Layer</th><th>Holds</th></tr>
+    <tr><td><code>.xh</code></td><td>Logic</td><td>Types, forges, pure pulses</td></tr>
+    <tr><td><code>.xui</code></td><td>UI</td><td>Interface declarations (Fusion UI seat)</td></tr>
+    <tr><td><code>.xp0</code></td><td>Engine</td><td>Execution, main, effects</td></tr>
+    <tr><td><code>.xp</code></td><td>Beginner</td><td>Everything in one file, split later</td></tr>
+  </table>
+  <p>The compiler validates layer rules and warns on violations
+  (execution in <code>.xh</code>, UI in the wrong layer), and Capsid
+  surfaces those as diagnostics with the same XP codes.</p>
+</Base>
