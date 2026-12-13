@@ -12,18 +12,23 @@
   "app": {
     "windows": [
       {
-        "title": "Capsid — XPhage IDE",
+        "title": "Capsid \u2014 XPhage IDE",
         "width": 1280,
         "height": 800,
         "minWidth": 1024,
         "minHeight": 640
       }
     ],
-    "security": { "csp": null }
+    "security": {
+      "csp": null
+    }
   },
   "bundle": {
     "active": true,
     "targets": "all",
-    "icon": ["icons/icon.png"]
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico"
+    ]
   }
 }
