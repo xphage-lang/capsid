@@ -592,6 +592,11 @@ window.addEventListener("keydown", (e) => {
   else if (e.shiftKey && e.altKey && e.key.toLowerCase() === "f") { e.preventDefault(); format(); }
 });
 editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runBuild(false));
+// Monaco consumes some Ctrl keys itself (e.g. Ctrl+B on macOS),
+// so bind workbench shortcuts as editor commands too.
+editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB, () => toggleSidebar());
+editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyJ, () => $("panel-toggle").click());
+editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyP, () => openPalette());
 
 if (inTauri) {
   invoke<string>("toolchain_version", {})
