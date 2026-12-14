@@ -9,6 +9,8 @@
 import * as monaco from "monaco-editor";
 import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import { registerXPhage } from "./xphage-lang";
+import { bindText, initialFluxState, parseXui, runAbsorb, xuiDiagnostics,
+  type FluxState, type XuiDoc } from "./xui";
 import "./style.css";
 
 self.MonacoEnvironment = { getWorker: () => new editorWorker() };
@@ -52,19 +54,29 @@ pulse vec_len2(v: Vec2) -> int {
 // Designer view to preview and edit it visually.
 ~link "fusion-ui"
 
+flux title: str = "Capsid"
 flux count: int = 0
 
 fusion App {
     Orbit {
-        Vision("Hello from Capsid")
+        Vision(f"Hello from {title}")
         Vision(f"Count: {count}")
-        Trigger("+") { emit increment }
+        OrbitH {
+            Trigger("+") { emit "increment" }
+            Trigger("-") { emit "decrement" }
+        }
+        Divider()
         Toggle("Wi-Fi", true)
         Slider(0, 100, 65)
+        Input("Your name")
+        Image(seed: 7)
     }
 }
 
-absorb increment { count = count + 1 }
+absorb "increment" { count = count + 1 }
+absorb "decrement" {
+    if count > 0 { count = count - 1 }
+}
 ` },
   { name: "xpm.toml", path: "xpm.toml", layer: "Config", content: `[package]
 name = "hello-capsid"
@@ -169,6 +181,8 @@ app.innerHTML = `
           <button class="btn" data-widget="Toggle">Toggle</button>
           <button class="btn" data-widget="Slider">Slider</button>
           <button class="btn" data-widget="Divider">Divider</button>
+          <button class="btn" data-widget="Image">Image</button>
+          <button class="btn" data-widget="Spacer">Spacer</button>
         </div>
         <div class="side-head">Selected widget</div>
         <p class="side-note" id="designer-selected">Nothing selected.</p>
@@ -176,6 +190,7 @@ app.innerHTML = `
           placeholder="Widget text" aria-label="Widget text" />
         <button class="btn side-btn" id="designer-apply">Apply text to source</button>
         <button class="btn side-btn" id="designer-open-xui">Open app.xui</button>
+        <button class="btn side-btn" id="designer-reset">Reset preview state</button>
       </section>
     </aside>
     <div class="resize-x" id="resize-sidebar" role="separator" tabindex="0" aria-valuemin="180" aria-valuemax="480" aria-valuenow="240"
@@ -246,6 +261,7 @@ function modelFor(f: FileNode) {
       monaco.Uri.parse(`file:///hello-capsid/${f.path}`));
     m.onDidChangeContent(() => {
       dirty.add(f.path); renderTabs(); renderOutline(); scheduleCheck();
+      refreshDiagnostics(f.path);
       if (f.name.endsWith(".xui") && !$("designer-preview").hidden) renderDesigner();
     });
     models.set(f.path, m);
@@ -297,6 +313,8 @@ function renderOutline() {
   text.split("\n").forEach((ln, i) => {
     const m = ln.match(/^\s*(?:pulse|forge|nexus|realm)\s+([A-Za-z_][\w:]*)/);
     if (m) items.push({ label: m[1], line: i + 1 });
+    const x = ln.match(/^\s*(fusion|flux|absorb)\s+("?[A-Za-z_][\w"]*)/);
+    if (x) items.push({ label: `${x[1]} ${x[2]}`, line: i + 1 });
   });
   $("outline").innerHTML = items.length
     ? items.map((it) => `<li><button class="outline-row" data-line="${it.line}">${esc(it.label)}
@@ -316,6 +334,7 @@ function openFile(path: string) {
   active = path;
   editor.setModel(modelFor(files.find((f) => f.path === path)!));
   renderTree(); renderTabs(); renderInspector();
+  refreshDiagnostics(path);
   editor.focus();
 }
 function closeFile(path: string) {
@@ -484,25 +503,53 @@ export function parseDiagnostics(stderr: string): Diag[] {
   while ((m = re.exec(clean))) out.push({ code: m[1], message: m[2].trim(), line: +m[3], col: +m[4] });
   return out;
 }
-function applyDiagnostics(path: string, list: Diag[]) {
-  diags.set(path, list);
-  const model = modelFor(files.find((f) => f.path === path)!);
-  monaco.editor.setModelMarkers(model, "capsid", list.map((d) => ({
-    severity: monaco.MarkerSeverity.Error, message: `${d.code}: ${d.message}`,
-    startLineNumber: d.line, startColumn: d.col,
-    endLineNumber: d.line, endColumn: d.col + 1 })));
+// Compiler diagnostics (desktop shell) merge with local .xui
+// checks (both shells): unknown widget, undeclared flux binding,
+// emit with no absorb handler in any open file, missing screen.
+const compilerDiags = new Map<string, Diag[]>();
+function localDiags(path: string): Diag[] {
+  const f = files.find((x) => x.path === path);
+  if (!f || !f.name.endsWith(".xui")) return [];
+  const siblingAbsorbs: string[] = [], siblingFlux: string[] = [];
+  for (const other of files) {
+    if (other.path === path) continue;
+    const d = parseXui(modelFor(other).getValue());
+    siblingAbsorbs.push(...d.absorbs.map((a) => a.event));
+    siblingFlux.push(...d.flux.map((x) => x.name));
+  }
+  return xuiDiagnostics(modelFor(f).getValue(), siblingAbsorbs, siblingFlux);
+}
+function refreshDiagnostics(path: string) {
+  for (const f of files)
+    diags.set(f.path, [...(compilerDiags.get(f.path) ?? []), ...localDiags(f.path)]);
+  const f = files.find((x) => x.path === path);
+  if (f) {
+    monaco.editor.setModelMarkers(modelFor(f), "capsid",
+      (diags.get(path) ?? []).map((d) => ({
+        severity: d.code.startsWith("XUI")
+          ? monaco.MarkerSeverity.Warning : monaco.MarkerSeverity.Error,
+        message: `${d.code}: ${d.message}`,
+        startLineNumber: d.line, startColumn: d.col,
+        endLineNumber: d.line, endColumn: d.col + 1 })));
+  }
   const total = [...diags.values()].reduce((n, l) => n + l.length, 0);
   $("problem-count").textContent = String(total);
   $("status-diag").textContent = `${total} error${total === 1 ? "" : "s"}`;
+  const list = diags.get(active) ?? [];
   $("problems").innerHTML = list.length
     ? list.map((d) => `<li><button class="problem-row" data-line="${d.line}" data-col="${d.col}">
         <span class="problem-code">${esc(d.code)}</span> ${esc(d.message)}
-        <span class="count">${esc(path)}:${d.line}:${d.col}</span></button></li>`).join("")
-    : '<li class="side-note">No problems in the active file.</li>';
+        <span class="count">${esc(active)}:${d.line}:${d.col}</span></button></li>`).join("")
+    : `<li class="side-note">No problems in the active file.${inTauri ? "" :
+        " Local .xui checks run here; compiler diagnostics run in the desktop shell."}</li>`;
   $("problems").querySelectorAll("button").forEach((b) =>
     b.addEventListener("click", () =>
-      jumpTo(path, Number((b as HTMLElement).dataset.line), Number((b as HTMLElement).dataset.col))));
+      jumpTo(active, Number((b as HTMLElement).dataset.line), Number((b as HTMLElement).dataset.col))));
   renderInspector();
+}
+function applyDiagnostics(path: string, list: Diag[]) {
+  compilerDiags.set(path, list);
+  refreshDiagnostics(path);
 }
 let checkTimer: number | undefined;
 function scheduleCheck() {
@@ -518,10 +565,7 @@ function scheduleCheck() {
     } catch { /* toolchain missing: run/build already reports it */ }
   }, 600);
 }
-if (!inTauri) {
-  $("problems").innerHTML =
-    '<li class="side-note">Diagnostics run in the desktop shell via the XPhage compiler.</li>';
-}
+refreshDiagnostics(active);
 
 // Panel tabs + toggle.
 function showPanel(which: string) {
@@ -597,22 +641,26 @@ $("resize-panel").addEventListener("keydown", (e) => {
 // lowers natively (Vision/Trigger/Input/Toggle/Slider/...),
 // not a second renderer claiming pixel parity with the GPU
 // engine — the engine proof is the APK/web build.
-interface XuiWidget { kind: string; text: string; line: number; extra: string; }
 let designerSel = -1;
-const designerState = { count: 0 };
+let designerState: FluxState | null = null;
+const toggleState = new Map<number, boolean>();
 function xuiFile() {
   return files.find((f) => f.path === active && f.name.endsWith(".xui"))
       ?? files.find((f) => f.name.endsWith(".xui"));
 }
-function parseXui(text: string): XuiWidget[] {
-  const out: XuiWidget[] = [];
-  text.split("\n").forEach((ln, i) => {
-    const m = ln.match(/\b(Vision|Trigger|Input|Toggle|Slider|Spacer|Divider|Image)\s*\(([^)]*)\)/);
-    if (!m) return;
-    const str = m[2].match(/f?"([^"]*)"/);
-    out.push({ kind: m[1], text: str ? str[1] : "", line: i + 1, extra: m[2] });
-  });
-  return out;
+/** Parsed .xui doc merged across open files: flux + absorb
+ *  handlers may live in tri-modular siblings (.xp0), not only in
+ *  the screen file itself. */
+function mergedXuiDoc(f: FileNode): XuiDoc {
+  const doc = parseXui(modelFor(f).getValue());
+  for (const other of files) {
+    if (other.path === f.path) continue;
+    const d = parseXui(modelFor(other).getValue());
+    doc.absorbs.push(...d.absorbs);
+    for (const fl of d.flux)
+      if (!doc.flux.some((x) => x.name === fl.name)) doc.flux.push(fl);
+  }
+  return doc;
 }
 function renderDesigner() {
   const f = xuiFile();
@@ -622,31 +670,56 @@ function renderDesigner() {
     $("designer-state").textContent = "";
     return;
   }
-  const widgets = parseXui(modelFor(f).getValue());
+  const doc = mergedXuiDoc(f);
+  if (!designerState) designerState = initialFluxState(doc.flux);
+  else for (const fl of doc.flux)
+    if (!(fl.name in designerState)) designerState[fl.name] = fl.initial;
+  const state = designerState;
+  const widgets = doc.widgets;
   screen.innerHTML = widgets.map((w, i) => {
     const sel = i === designerSel ? " selected" : "";
-    const label = esc(w.text.replace("{count}", String(designerState.count)));
+    const label = esc(bindText(w.text, state));
+    const indent = ` style="margin-left:${Math.max(0, w.depth - 2) * 12}px` +
+      `${w.color ? `;color:${esc(w.color)}` : ""}` +
+      `${w.fontScale ? `;font-size:${Math.round(15 * w.fontScale)}px` : ""}"`;
     switch (w.kind) {
-      case "Vision": return `<button class="dw dw-vision${sel}" data-i="${i}">${label}</button>`;
-      case "Trigger": return `<button class="dw dw-trigger${sel}" data-i="${i}">${label}</button>`;
-      case "Input": return `<button class="dw dw-input${sel}" data-i="${i}">${label}</button>`;
-      case "Toggle": return `<button class="dw dw-toggle${sel}" data-i="${i}"><span>${label}</span><span class="dw-switch on"></span></button>`;
-      case "Slider": return `<button class="dw dw-slider${sel}" data-i="${i}"><span class="dw-track"><span class="dw-fill"></span></span></button>`;
+      case "Vision": return `<button class="dw dw-vision${sel}" data-i="${i}"${indent}>${label}</button>`;
+      case "Trigger": return `<button class="dw dw-trigger${sel}" data-i="${i}"${indent}>${label}</button>`;
+      case "Input": return `<button class="dw dw-input${sel}" data-i="${i}"${indent}>${label}</button>`;
+      case "Toggle": {
+        const on = toggleState.get(i) ?? w.toggleOn ?? true;
+        return `<button class="dw dw-toggle${sel}" data-i="${i}"${indent}><span>${label}</span><span class="dw-switch${on ? " on" : ""}"></span></button>`;
+      }
+      case "Slider": {
+        const pct = w.slider && w.slider.max > w.slider.min
+          ? Math.round(((w.slider.value - w.slider.min) / (w.slider.max - w.slider.min)) * 100) : 50;
+        return `<button class="dw dw-slider${sel}" data-i="${i}"${indent} aria-label="Slider ${w.slider?.value ?? ""}"><span class="dw-track"><span class="dw-fill" style="width:${pct}%"></span></span></button>`;
+      }
       case "Divider": return `<button class="dw dw-divider${sel}" data-i="${i}" aria-label="Divider"></button>`;
-      case "Spacer": return `<div class="dw-spacer"></div>`;
-      default: return `<button class="dw dw-vision${sel}" data-i="${i}">${w.kind}</button>`;
+      case "Spacer": return `<button class="dw dw-spacer${sel}" data-i="${i}" aria-label="Spacer"></button>`;
+      case "Image": return `<button class="dw dw-image${sel}" data-i="${i}"${indent}>${label}</button>`;
+      default: return `<button class="dw dw-vision${sel}" data-i="${i}"${indent}>${w.kind}</button>`;
     }
   }).join("") || '<p class="side-note">No widgets yet — add one from the palette.</p>';
+  const fluxSummary = doc.flux.map((fl) => `${fl.name} = ${String(state[fl.name])}`).join(" · ");
   $("designer-state").textContent =
-    `${f.path} · ${widgets.length} widgets · flux count = ${designerState.count}`;
+    `${f.path} · ${doc.screens.map((x) => x.name).join(", ") || "no screen"} · ` +
+    `${widgets.length} widgets${fluxSummary ? ` · flux ${fluxSummary}` : ""}`;
   screen.querySelectorAll(".dw").forEach((b) =>
     b.addEventListener("click", () => {
       const i = Number((b as HTMLElement).dataset.i);
       designerSel = i;
       const w = widgets[i];
-      $("designer-selected").textContent = `${w.kind} · ${f.path}:${w.line}`;
+      $("designer-selected").textContent =
+        `${w.kind} · ${f.path}:${w.line}${w.emit ? ` · emit ${w.emit}` : ""}`;
       ($("designer-text") as HTMLInputElement).value = w.text;
-      if (w.kind === "Trigger") designerState.count += 1;
+      if (w.kind === "Trigger" && w.emit) {
+        const handler = doc.absorbs.find((a) => a.event === w.emit);
+        if (handler) designerState = runAbsorb(handler.body, state);
+        else log(`Designer: emit '${w.emit}' has no absorb handler (see Problems).`);
+      }
+      if (w.kind === "Toggle")
+        toggleState.set(i, !(toggleState.get(i) ?? w.toggleOn ?? true));
       renderDesigner();
     }));
 }
@@ -654,12 +727,16 @@ function showDesigner(on: boolean) {
   $("designer-preview").hidden = !on;
   if (on) renderDesigner();
 }
+$("designer-reset").addEventListener("click", () => {
+  designerState = null; toggleState.clear(); renderDesigner();
+  log("Designer: preview state reset to flux initial values.");
+});
 $("designer-open-xui").addEventListener("click", () => {
   const f = xuiFile(); if (f) { openFile(f.path); renderDesigner(); }
 });
 $("designer-apply").addEventListener("click", () => {
   const f = xuiFile(); if (!f || designerSel < 0) return;
-  const widgets = parseXui(modelFor(f).getValue());
+  const widgets = parseXui(modelFor(f).getValue()).widgets;
   const w = widgets[designerSel]; if (!w) return;
   const text = ($("designer-text") as HTMLInputElement).value.replaceAll('"', "'");
   const lines = modelFor(f).getValue().split("\n");
@@ -674,25 +751,32 @@ $("widget-palette").querySelectorAll("button").forEach((b) =>
     const kind = (b as HTMLElement).dataset.widget!;
     const snippet: Record<string, string> = {
       Vision: '        Vision("New text")',
-      Trigger: '        Trigger("Tap") { emit tapped }',
+      Trigger: '        Trigger("Tap") { emit "tapped" }',
       Input: '        Input("Type here")',
       Toggle: '        Toggle("Setting", false)',
       Slider: "        Slider(0, 100, 50)",
       Divider: "        Divider()",
+      Image: "        Image(seed: 7)",
+      Spacer: "        Spacer(12)",
     };
     const lines = modelFor(f).getValue().split("\n");
-    // Insert before the closing brace of the fusion screen:
-    // the last line that is exactly "}" at column 0 ends the
-    // screen; insert before its preceding indented "}".
-    let insertAt = lines.length;
-    for (let i = lines.length - 1; i >= 0; i--) {
-      if (/^\}\s*$/.test(lines[i])) { insertAt = i; break; }
+    // Insert inside the screen's outermost container: scan brace
+    // depth from the `fusion` line; the line that drops depth
+    // 2 -> 1 closes that container (absorb handlers after the
+    // screen must never receive the widget).
+    let insertAt = lines.length, depth = 0, inScreen = false;
+    for (let i = 0; i < lines.length; i++) {
+      if (!inScreen && /\bfusion\s+\w+\s*\{/.test(lines[i])) inScreen = true;
+      if (!inScreen) continue;
+      const before = depth;
+      depth += (lines[i].match(/\{/g) ?? []).length
+             - (lines[i].match(/\}/g) ?? []).length;
+      if (before === 2 && depth === 1) { insertAt = i; break; }
+      if (depth === 0) { insertAt = i; break; }
     }
-    // Step back over the Orbit close so the widget lands inside.
-    if (insertAt > 0 && /^\s+\}\s*$/.test(lines[insertAt - 1])) insertAt -= 1;
     lines.splice(insertAt, 0, snippet[kind]);
     modelFor(f).setValue(lines.join("\n"));
-    designerSel = parseXui(lines.join("\n")).length - 1;
+    designerSel = parseXui(lines.join("\n")).widgets.length - 1;
     log(`Designer: added ${kind} to ${f.path}`);
     renderDesigner();
   }));
