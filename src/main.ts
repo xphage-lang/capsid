@@ -335,10 +335,11 @@ $("open").addEventListener("click", () => $("file-input").click());
 $("file-input").addEventListener("change", async (e) => {
   const list = (e.target as HTMLInputElement).files ?? [];
   for (const file of Array.from(list)) {
+    const existing = files.find((f) => f.name === file.name);
+    if (existing) { openFile(existing.path); log(`${file.name} is already open`); continue; }
     const content = await file.text();
-    const path = files.some((f) => f.path === file.name) ? `opened/${file.name}` : file.name;
-    const node = { name: file.name, path, layer: layerOf(file.name), content };
-    files.push(node); modelFor(node); openFile(path);
+    const node = { name: file.name, path: file.name, layer: layerOf(file.name), content };
+    files.push(node); modelFor(node); openFile(node.path);
     log(`Opened ${file.name}`);
   }
   (e.target as HTMLInputElement).value = "";
@@ -616,6 +617,11 @@ setTheme((() => {
     return saved === "light" || saved === "github-dark" ? saved : "dark";
   } catch { return "dark"; }
 })());
+// Monaco cancels internal async work (sticky scroll, hover) when
+// models switch/dispose; that rejection is benign, not an app error.
+window.addEventListener("unhandledrejection", (e) => {
+  if (String(e.reason).includes("Canceled")) e.preventDefault();
+});
 window.addEventListener("beforeunload", (e) => {
   if (dirty.size) e.preventDefault();
 });
