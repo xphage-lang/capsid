@@ -29,16 +29,12 @@ function layerOf(name: string): Layer {
 
 const files: FileNode[] = [
   { name: "main.xp0", path: "src/main.xp0", layer: "Engine", content: `// Engine layer: execution lives here.
-~link "task"
-
 pulse main() {
-    atom e = echo_agg_spawn<Vec<str>>(|| -> Vec<str> {
-        shadow v: Vec<str> = spawn Vec<str> {}
-        v.push("hello from Capsid")
-        return v
-    })
-    beam echo_agg_wait(e).get(0)
-    echo_agg_free(e)
+    shadow total = 0
+    for i in 1..6 {
+        total += i
+    }
+    beam f"hello from Capsid: {total}"
 }
 ` },
   { name: "geo.xh", path: "src/geo.xh", layer: "Logic", content: `// Logic layer: types and pure pulses.
@@ -64,6 +60,7 @@ edition = "2025"
 ` },
 ];
 
+const esc = (t: string) => t.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const app = document.getElementById("app")!;
 app.innerHTML = `
   <header class="titlebar">
@@ -85,6 +82,7 @@ app.innerHTML = `
       </label>
       <button id="build" class="btn" title="Build (Ctrl+Shift+B)">Build</button>
       <button id="run" class="btn btn-primary" title="Run (Ctrl+Enter)">▶ Run</button>
+      <button id="theme-toggle" class="btn" title="Toggle light/dark theme" aria-pressed="false">Light</button>
       <button id="inspector-toggle" class="btn" title="Toggle inspector" aria-pressed="true">Inspector</button>
     </div>
     <input id="file-input" type="file" multiple hidden
@@ -92,10 +90,10 @@ app.innerHTML = `
   </header>
   <div class="workbench">
     <nav class="activity" aria-label="Activity">
-      <button class="act active" data-view="explorer" title="Explorer">▦</button>
+      <button class="act active" data-view="explorer" title="Explorer (Ctrl+Shift+E)" aria-pressed="true">▦</button>
       <button class="act" data-view="search" title="Search">⌕</button>
-      <button class="act" data-view="run" title="Run and build">▶</button>
-      <button class="act" data-view="xpm" title="XPM packages">⬡</button>
+      <button class="act" data-view="run" title="Run and build" aria-pressed="false">▶</button>
+      <button class="act" data-view="xpm" title="XPM packages" aria-pressed="false">⬡</button>
     </nav>
     <aside class="sidebar" id="sidebar">
       <section class="side-view" data-view="explorer">
@@ -106,6 +104,7 @@ app.innerHTML = `
         <div class="side-head">Search</div>
         <input id="search-input" class="search-input" type="search"
           placeholder="Search in project" aria-label="Search in project" />
+        <p class="side-note" id="search-state">Type to search every open file.</p>
         <ul id="search-results" class="search-results"></ul>
       </section>
       <section class="side-view" data-view="run" hidden>
@@ -124,18 +123,18 @@ app.innerHTML = `
           arrives with the build-environment stage.</p>
       </section>
     </aside>
-    <div class="resize-x" id="resize-sidebar" role="separator"
-      aria-orientation="vertical" title="Drag to resize sidebar"></div>
+    <div class="resize-x" id="resize-sidebar" role="separator" tabindex="0" aria-valuemin="180" aria-valuemax="480" aria-valuenow="240"
+      aria-orientation="vertical" title="Drag or use arrow keys to resize sidebar"></div>
     <main class="editor-area">
       <div id="tabs" class="tabs" role="tablist"></div>
       <div id="breadcrumbs" class="breadcrumbs"></div>
       <div id="editor" class="editor"></div>
-      <div class="resize-y" id="resize-panel" role="separator"
-        aria-orientation="horizontal" title="Drag to resize panel"></div>
+      <div class="resize-y" id="resize-panel" role="separator" tabindex="0" aria-valuemin="90" aria-valuemax="480" aria-valuenow="180"
+        aria-orientation="horizontal" title="Drag or use arrow keys to resize panel"></div>
       <section class="panel" id="panel">
         <div class="panel-tabs">
-          <button class="ptab active" data-panel="output">Output</button>
-          <button class="ptab" data-panel="problems">Problems
+          <button class="ptab active" data-panel="output" aria-selected="true">Output</button>
+          <button class="ptab" data-panel="problems" aria-selected="false">Problems
             <span id="problem-count" class="count">0</span></button>
           <button class="ptab panel-close" id="panel-toggle" title="Toggle panel (Ctrl+J)">⌄</button>
         </div>
@@ -166,8 +165,8 @@ app.innerHTML = `
   <div id="palette" class="palette" hidden>
     <div class="palette-box" role="dialog" aria-label="Command palette">
       <input id="palette-input" class="palette-input" type="text"
-        placeholder="Type a command" aria-label="Type a command" />
-      <ul id="palette-list" class="palette-list"></ul>
+        placeholder="Type a command" aria-label="Type a command" role="combobox" aria-expanded="true" aria-controls="palette-list" />
+      <ul id="palette-list" class="palette-list" role="listbox"></ul>
     </div>
   </div>`;
 
@@ -208,7 +207,7 @@ function renderTree() {
   $("file-count").textContent = String(files.length);
   tree.innerHTML = files.map((f) =>
     `<li><button class="tree-row ${f.path === active ? "active" : ""}" data-path="${f.path}">
-      <span class="fname">${f.name}</span>
+      <span class="fname">${esc(f.name)}</span>
       <span class="chip chip-${f.layer.toLowerCase()}">${f.layer}</span></button></li>`).join("");
   tree.querySelectorAll("button").forEach((b) =>
     b.addEventListener("click", () => openFile((b as HTMLElement).dataset.path!)));
@@ -217,9 +216,13 @@ function renderTabs() {
   tabs.innerHTML = files.map((f) =>
     `<button role="tab" aria-selected="${f.path === active}"
       class="tab ${f.path === active ? "active" : ""}" data-path="${f.path}">
-      ${dirty.has(f.path) ? '<span class="dirty-dot" aria-label="unsaved">●</span>' : ""}${f.name}</button>`).join("");
+      ${dirty.has(f.path) ? '<span class="dirty-dot" aria-label="unsaved">●</span>' : ""}${esc(f.name)}<span class="tab-close" data-close="${esc(f.path)}" title="Close tab" aria-label="Close ${esc(f.name)}">×</span></button>`).join("");
   tabs.querySelectorAll("button").forEach((b) =>
-    b.addEventListener("click", () => openFile((b as HTMLElement).dataset.path!)));
+    b.addEventListener("click", (e) => {
+      const close = (e.target as HTMLElement).closest("[data-close]") as HTMLElement | null;
+      if (close) { e.stopPropagation(); closeFile(close.dataset.close!); return; }
+      openFile((b as HTMLElement).dataset.path!);
+    }));
   crumbs.textContent = active.replaceAll("/", "  ›  ");
 }
 function renderOutline() {
@@ -230,7 +233,7 @@ function renderOutline() {
     if (m) items.push({ label: m[1], line: i + 1 });
   });
   $("outline").innerHTML = items.length
-    ? items.map((it) => `<li><button class="outline-row" data-line="${it.line}">${it.label}
+    ? items.map((it) => `<li><button class="outline-row" data-line="${it.line}">${esc(it.label)}
         <span class="count">:${it.line}</span></button></li>`).join("")
     : '<li class="side-note">No symbols in this file.</li>';
   $("outline").querySelectorAll("button").forEach((b) =>
@@ -249,6 +252,15 @@ function openFile(path: string) {
   renderTree(); renderTabs(); renderInspector();
   editor.focus();
 }
+function closeFile(path: string) {
+  if (files.length <= 1) { log("Keep at least one file open."); return; }
+  if (dirty.has(path) && !window.confirm(`${path} has unsaved changes. Close anyway?`)) return;
+  const i = files.findIndex((f) => f.path === path);
+  files.splice(i, 1); dirty.delete(path); diags.delete(path);
+  models.get(path)?.dispose(); models.delete(path);
+  if (active === path) active = files[Math.max(0, i - 1)].path;
+  openFile(active);
+}
 function jumpTo(path: string, line: number, col: number) {
   if (path !== active) openFile(path);
   editor.setPosition({ lineNumber: line, column: col });
@@ -264,8 +276,10 @@ editor.onDidChangeCursorPosition((e) => {
 // Activity bar: every button switches a real sidebar view.
 document.querySelectorAll(".act").forEach((b) =>
   b.addEventListener("click", () => {
-    document.querySelectorAll(".act").forEach((x) => x.classList.remove("active"));
-    b.classList.add("active");
+    document.querySelectorAll(".act").forEach((x) => {
+      x.classList.remove("active"); x.setAttribute("aria-pressed", "false");
+    });
+    b.classList.add("active"); b.setAttribute("aria-pressed", "true");
     const view = (b as HTMLElement).dataset.view;
     document.querySelectorAll(".side-view").forEach((s) =>
       ((s as HTMLElement).hidden = (s as HTMLElement).dataset.view !== view));
@@ -285,7 +299,7 @@ function renderXpm() {
     }
   }
   $("xpm-deps").innerHTML = deps.length
-    ? `<ul class="tree">${deps.map((d) => `<li class="side-note">${d}</li>`).join("")}</ul>`
+    ? `<ul class="tree">${deps.map((d) => `<li class="side-note">${esc(d)}</li>`).join("")}</ul>`
     : '<p class="side-note">No dependencies in xpm.toml.</p>';
 }
 
@@ -293,17 +307,18 @@ function renderXpm() {
 $("search-input").addEventListener("input", (e) => {
   const q = (e.target as HTMLInputElement).value.trim().toLowerCase();
   const box = $("search-results");
-  if (!q) { box.innerHTML = ""; return; }
+  if (!q) { box.innerHTML = ""; $("search-state").textContent = "Type to search every open file."; return; }
   const hits: string[] = [];
   for (const f of files) {
     modelFor(f).getValue().split("\n").forEach((ln, i) => {
       if (ln.toLowerCase().includes(q) && hits.length < 50)
         hits.push(`<li><button class="search-row" data-path="${f.path}" data-line="${i + 1}">
-          <span class="fname">${f.name}:${i + 1}</span>
-          <span class="search-text">${ln.trim().replaceAll("<", "&lt;")}</span></button></li>`);
+          <span class="fname">${esc(f.name)}:${i + 1}</span>
+          <span class="search-text">${esc(ln.trim())}</span></button></li>`);
     });
   }
-  box.innerHTML = hits.length ? hits.join("") : '<li class="side-note">No matches.</li>';
+  $("search-state").textContent = hits.length ? `${hits.length} result${hits.length === 1 ? "" : "s"}` : "";
+  box.innerHTML = hits.length ? hits.join("") : '<li class="side-note">No matches. Try a shorter search.</li>';
   box.querySelectorAll("button").forEach((b) =>
     b.addEventListener("click", () =>
       jumpTo((b as HTMLElement).dataset.path!, Number((b as HTMLElement).dataset.line), 1)));
@@ -320,6 +335,7 @@ $("file-input").addEventListener("change", async (e) => {
     files.push(node); modelFor(node); openFile(path);
     log(`Opened ${file.name}`);
   }
+  (e.target as HTMLInputElement).value = "";
   renderTree(); renderTabs();
 });
 function save() {
@@ -340,7 +356,17 @@ async function invoke<T>(cmd: string, args: Record<string, unknown>): Promise<T>
 }
 interface RunResult { stdout: string; stderr: string; code: number; }
 
+let busy = false;
 async function runBuild(buildOnly: boolean) {
+  if (busy) return;
+  busy = true;
+  document.querySelectorAll("#run,#build,#run-side,#build-side").forEach((b) => ((b as HTMLButtonElement).disabled = true));
+  try { await runBuildInner(buildOnly); } finally {
+    busy = false;
+    document.querySelectorAll("#run,#build,#run-side,#build-side").forEach((b) => ((b as HTMLButtonElement).disabled = false));
+  }
+}
+async function runBuildInner(buildOnly: boolean) {
   const backend = ($("backend") as HTMLSelectElement).value;
   log(`$ xphage ${buildOnly ? "build" : "run"} --backend=${backend} ${active}`);
   showPanel("output");
@@ -402,8 +428,8 @@ function applyDiagnostics(path: string, list: Diag[]) {
   $("status-diag").textContent = `${total} error${total === 1 ? "" : "s"}`;
   $("problems").innerHTML = list.length
     ? list.map((d) => `<li><button class="problem-row" data-line="${d.line}" data-col="${d.col}">
-        <span class="problem-code">${d.code}</span> ${d.message}
-        <span class="count">${path}:${d.line}:${d.col}</span></button></li>`).join("")
+        <span class="problem-code">${esc(d.code)}</span> ${esc(d.message)}
+        <span class="count">${esc(path)}:${d.line}:${d.col}</span></button></li>`).join("")
     : '<li class="side-note">No problems in the active file.</li>';
   $("problems").querySelectorAll("button").forEach((b) =>
     b.addEventListener("click", () =>
@@ -432,8 +458,10 @@ if (!inTauri) {
 // Panel tabs + toggle.
 function showPanel(which: string) {
   $("panel").classList.remove("collapsed");
-  document.querySelectorAll(".ptab[data-panel]").forEach((x) =>
-    x.classList.toggle("active", (x as HTMLElement).dataset.panel === which));
+  document.querySelectorAll(".ptab[data-panel]").forEach((x) => {
+    const on = (x as HTMLElement).dataset.panel === which;
+    x.classList.toggle("active", on); x.setAttribute("aria-selected", String(on));
+  });
   output.hidden = which !== "output";
   $("problems").hidden = which !== "problems";
 }
@@ -441,6 +469,10 @@ document.querySelectorAll(".ptab[data-panel]").forEach((b) =>
   b.addEventListener("click", () => showPanel((b as HTMLElement).dataset.panel!)));
 $("panel-toggle").addEventListener("click", () => $("panel").classList.toggle("collapsed"));
 $("status-diag").addEventListener("click", () => showPanel("problems"));
+if (window.innerWidth <= 1024) {
+  $("inspector").hidden = true;
+  $("inspector-toggle").setAttribute("aria-pressed", "false");
+}
 $("inspector-toggle").addEventListener("click", (e) => {
   const insp = $("inspector");
   insp.hidden = !insp.hidden;
@@ -462,13 +494,29 @@ function dragResize(handle: HTMLElement, apply: (dx: number, dy: number) => void
     handle.addEventListener("pointerup", up);
   });
 }
-dragResize($("resize-sidebar"), (dx) => {
-  const w = Math.min(480, Math.max(180, 240 + dx));
-  $("sidebar").style.width = `${w}px`;
+let sideW = 240, panelH = 180;
+function setSide(w: number) {
+  sideW = Math.min(480, Math.max(180, w));
+  $("sidebar").style.width = `${sideW}px`;
+  $("resize-sidebar").setAttribute("aria-valuenow", String(Math.round(sideW)));
+}
+function setPanel(h: number) {
+  panelH = Math.min(480, Math.max(90, h));
+  $("panel").style.height = `${panelH}px`;
+  $("resize-panel").setAttribute("aria-valuenow", String(Math.round(panelH)));
+}
+dragResize($("resize-sidebar"), (dx) => setSide(sideWStart + dx));
+dragResize($("resize-panel"), (_dx, dy) => setPanel(panelHStart - dy));
+let sideWStart = 240, panelHStart = 180;
+$("resize-sidebar").addEventListener("pointerdown", () => { sideWStart = sideW; });
+$("resize-panel").addEventListener("pointerdown", () => { panelHStart = panelH; });
+$("resize-sidebar").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") { e.preventDefault(); setSide(sideW - 16); }
+  if (e.key === "ArrowRight") { e.preventDefault(); setSide(sideW + 16); }
 });
-dragResize($("resize-panel"), (_dx, dy) => {
-  const h = Math.min(480, Math.max(90, 180 - dy));
-  $("panel").style.height = `${h}px`;
+$("resize-panel").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowUp") { e.preventDefault(); setPanel(panelH + 16); }
+  if (e.key === "ArrowDown") { e.preventDefault(); setPanel(panelH - 16); }
 });
 
 // Command palette.
@@ -482,27 +530,42 @@ const commands: { label: string; run: () => void }[] = [
   { label: "Show output", run: () => showPanel("output") },
   { label: "Toggle inspector", run: () => $("inspector-toggle").click() },
   { label: "Toggle panel", run: () => $("panel-toggle").click() },
-  ...files.map((f) => ({ label: `Open ${f.path}`, run: () => openFile(f.path) })),
+  { label: "Toggle light/dark theme", run: () => $("theme-toggle").click() },
+  { label: "Toggle sidebar", run: () => toggleSidebar() },
 ];
+function allCommands() {
+  return [...commands, ...files.map((f) => ({ label: `Open ${f.path}`, run: () => openFile(f.path) }))];
+}
+function toggleSidebar() {
+  const sb = $("sidebar"); sb.hidden = !sb.hidden;
+  $("resize-sidebar").style.display = sb.hidden ? "none" : "";
+}
 function openPalette() {
   $("palette").hidden = false;
   const input = $("palette-input") as HTMLInputElement;
-  input.value = ""; renderPalette(""); input.focus();
+  input.value = ""; paletteSel = 0; renderPalette(""); input.focus();
 }
 function closePalette() { $("palette").hidden = true; editor.focus(); }
+let paletteSel = 0;
 function renderPalette(q: string) {
-  const list = commands.filter((c) => c.label.toLowerCase().includes(q.toLowerCase()));
-  $("palette-list").innerHTML = list.map((c, i) =>
-    `<li><button class="palette-row ${i === 0 ? "active" : ""}" data-i="${commands.indexOf(c)}">${c.label}</button></li>`).join("");
+  const all = allCommands();
+  const list = all.filter((c) => c.label.toLowerCase().includes(q.toLowerCase()));
+  paletteSel = Math.min(paletteSel, Math.max(0, list.length - 1));
+  $("palette-list").innerHTML = list.length ? list.map((c, i) =>
+    `<li role="option" aria-selected="${i === paletteSel}"><button class="palette-row ${i === paletteSel ? "active" : ""}" data-i="${all.indexOf(c)}">${esc(c.label)}</button></li>`).join("")
+    : '<li class="side-note">No matching commands.</li>';
   $("palette-list").querySelectorAll("button").forEach((b) =>
-    b.addEventListener("click", () => { closePalette(); commands[Number((b as HTMLElement).dataset.i)].run(); }));
+    b.addEventListener("click", () => { closePalette(); all[Number((b as HTMLElement).dataset.i)].run(); }));
 }
 $("palette-open").addEventListener("click", openPalette);
 $("palette-input").addEventListener("input", (e) =>
   renderPalette((e.target as HTMLInputElement).value));
 $("palette-input").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") ($("palette-list").querySelector("button") as HTMLElement)?.click();
-  if (e.key === "Escape") closePalette();
+  const rows = $("palette-list").querySelectorAll("button");
+  if (e.key === "ArrowDown") { e.preventDefault(); paletteSel = Math.min(rows.length - 1, paletteSel + 1); renderPalette(($("palette-input") as HTMLInputElement).value); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); paletteSel = Math.max(0, paletteSel - 1); renderPalette(($("palette-input") as HTMLInputElement).value); }
+  else if (e.key === "Enter") (rows[paletteSel] as HTMLElement)?.click();
+  else if (e.key === "Escape") closePalette();
 });
 $("palette").addEventListener("click", (e) => { if (e.target === $("palette")) closePalette(); });
 
@@ -514,6 +577,9 @@ window.addEventListener("keydown", (e) => {
   else if (mod && e.key.toLowerCase() === "o") { e.preventDefault(); $("file-input").click(); }
   else if (mod && e.key.toLowerCase() === "j") { e.preventDefault(); $("panel-toggle").click(); }
   else if (mod && e.shiftKey && e.key.toLowerCase() === "b") { e.preventDefault(); runBuild(true); }
+  else if (mod && e.shiftKey && e.key.toLowerCase() === "e") { e.preventDefault(); document.querySelector<HTMLElement>('.act[data-view="explorer"]')?.click(); }
+  else if (mod && e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); document.querySelector<HTMLElement>('.act[data-view="search"]')?.click(); }
+  else if (mod && e.key.toLowerCase() === "b") { e.preventDefault(); toggleSidebar(); }
   else if (e.shiftKey && e.altKey && e.key.toLowerCase() === "f") { e.preventDefault(); format(); }
 });
 editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runBuild(false));
@@ -524,6 +590,20 @@ if (inTauri) {
     .catch(() => { $("status-mode").textContent = "XPhage not found"; });
   scheduleCheck();
 }
+function setTheme(light: boolean) {
+  document.documentElement.dataset.theme = light ? "light" : "dark";
+  monaco.editor.setTheme(light ? "capsid-light" : "capsid-dark");
+  const b = $("theme-toggle");
+  b.textContent = light ? "Dark" : "Light";
+  b.setAttribute("aria-pressed", String(light));
+  try { localStorage.setItem("capsid-theme", light ? "light" : "dark"); } catch { /* private mode */ }
+}
+$("theme-toggle").addEventListener("click", () =>
+  setTheme(document.documentElement.dataset.theme !== "light"));
+setTheme((() => { try { return localStorage.getItem("capsid-theme") === "light"; } catch { return false; } })());
+window.addEventListener("beforeunload", (e) => {
+  if (dirty.size) e.preventDefault();
+});
 log(inTauri
   ? "Capsid ready. Diagnostics, run/build and format use the installed XPhage toolchain."
   : "Capsid web preview — editor core. Desktop shell adds diagnostics, run/build and format.");
