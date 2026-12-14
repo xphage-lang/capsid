@@ -30,6 +30,8 @@ export function registerXPhage() {
         [/~link/, "keyword"],
         [/"([^"\\]|\\.)*"/, "string"],
         [/f"([^"\\]|\\.)*"/, "string"],
+        [/\b\d+(?=\.\.)/, "number"],
+        [/\.\./, "operator"],
         [/\b\d+(\.\d+)?([eE][+-]?\d+)?\b/, "number"],
         [/[A-Z][A-Za-z0-9_]*/, "type"],
         [/[a-z_][A-Za-z0-9_]*(?=\s*\()/, "function"],
@@ -78,6 +80,26 @@ export function registerXPhage() {
       "editorCursor.foreground": "#B9A7FF",
       "editor.selectionBackground": "#5A52E055",
       "editor.lineHighlightBackground": "#1B1E2A",
+    },
+  });
+  monaco.editor.defineTheme("capsid-light", {
+    base: "vs",
+    inherit: true,
+    rules: [
+      { token: "keyword", foreground: "5248D6" },
+      { token: "type", foreground: "0B6E7D" },
+      { token: "string", foreground: "1C6B3C" },
+      { token: "number", foreground: "9A5B00" },
+      { token: "comment", foreground: "646B80", fontStyle: "italic" },
+      { token: "function", foreground: "243B8F" },
+    ],
+    colors: {
+      "editor.background": "#FFFFFF",
+      "editor.foreground": "#1A1D29",
+      "editorLineNumber.foreground": "#646B80",
+      "editorCursor.foreground": "#5248D6",
+      "editor.selectionBackground": "#5248D633",
+      "editor.lineHighlightBackground": "#F7F8FA",
     },
   });
 }
