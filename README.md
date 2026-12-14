@@ -28,22 +28,30 @@ the UI automation suite (`tests/ui-test.mjs`, virtual display +
 screenshots in CI).
 
 Architecture: the shell is Tauri (Rust glue) + Monaco (TypeScript
-UI); the brain is the XPhage ecosystem itself — the compiler,
-`xphage lsp` (diagnostics, completion, hover, definition across
-tri-modular siblings and `~link` modules), `xphage fmt`, and XPM.
-Capsid contains no language logic of its own. When Fusion UI lands,
-the UI itself moves to XPhage.
+UI); the brain is the XPhage ecosystem itself — the compiler
+(diagnostics in the desktop shell), `xphage fmt`, and XPM. Local
+providers cover `.xui` completion/hover and structural checks; a
+full `xphage lsp` client (definition across tri-modular siblings
+and `~link` modules) is the next editor stage. When Fusion UI
+lands, the UI itself moves to XPhage.
 
 The **Fusion designer** previews the declarative `.xui` screen in a
 phone frame: click a widget to select it, edit its text back into
 the source, add widgets from the palette, and watch `flux` state
-re-render in the preview. It is a structural preview of the same
-vocabulary the compiler lowers natively — pixel proof is the
-engine build itself. The Run view carries the Android mobile build
+re-render in the preview — every declared flux variable binds,
+triggers run their `absorb` handlers (guards included, handlers may
+live in sibling files), toggles flip, sliders show their value, and
+local `.xui` checks flag unknown widgets, undeclared flux bindings,
+and unhandled `emit` events in the Problems panel. Completion and
+hover cover the Fusion vocabulary, flux variables, and event names.
+It is a structural preview of the same vocabulary the compiler
+lowers natively — pixel proof is the engine build itself.
+The Run view carries the Android mobile build
 path (`fusion-ui/android/build-apk.sh` → debug-signed APK,
 arm64-v8a + x86_64) and states its toolchain needs plainly.
 
 Honest stage limits: single-file run/build from the editor buffer,
+no full `xphage lsp` client yet (local completion/hover only),
 XPM panel shows `xpm.toml` state (Spore search is next stage), no
 debugger yet, APK building needs a fusion-ui checkout plus the
 Android SDK/NDK toolchain (Capsid bundles neither), and phone
