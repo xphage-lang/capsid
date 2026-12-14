@@ -54,6 +54,47 @@ fn run_xphage(
     })
 }
 
+fn write_buffer(source: &str, filename: &str) -> Result<std::path::PathBuf, String> {
+    let dir = std::env::temp_dir().join("capsid-run");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let safe: String = filename.chars()
+        .filter(|c| c.is_alphanumeric() || matches!(c, '.' | '_' | '-')).collect();
+    let path = dir.join(if safe.is_empty() { "main.xp".into() } else { safe });
+    std::fs::write(&path, source).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
+fn run_tool(args: &[&str], path: &std::path::Path) -> Result<RunResult, String> {
+    let out = Command::new(xphage_bin()).args(args).arg(path)
+        .stdin(Stdio::null()).output()
+        .map_err(|e| format!("could not start `{}`: {e}. Install XPhage (xforge install) and retry.", xphage_bin()))?;
+    Ok(RunResult {
+        stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+        code: out.status.code().unwrap_or(-1),
+    })
+}
+
+/// Compiler diagnostics for the editor buffer (parse + sema via
+/// --emit=ast; no codegen, no execution).
+#[tauri::command]
+fn check_xphage(source: String, filename: String) -> Result<RunResult, String> {
+    let path = write_buffer(&source, &filename)?;
+    run_tool(&["--emit=ast"], &path)
+}
+
+/// Format the buffer with `xphage fmt`; formatted source returns
+/// in stdout for the editor to apply.
+#[tauri::command]
+fn fmt_xphage(source: String, filename: String) -> Result<RunResult, String> {
+    let path = write_buffer(&source, &filename)?;
+    let mut r = run_tool(&["fmt"], &path)?;
+    if r.code == 0 {
+        r.stdout = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    }
+    Ok(r)
+}
+
 /// Toolchain probe for the status bar / first-run screen.
 #[tauri::command]
 fn toolchain_version() -> Result<String, String> {
@@ -67,7 +108,7 @@ fn toolchain_version() -> Result<String, String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![run_xphage, toolchain_version])
+        .invoke_handler(tauri::generate_handler![run_xphage, check_xphage, fmt_xphage, toolchain_version])
         .run(tauri::generate_context!())
         .expect("error while running Capsid");
 }
