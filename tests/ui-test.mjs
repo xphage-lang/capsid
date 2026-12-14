@@ -147,11 +147,23 @@ await page.screenshot({ path: join(shots, "07-small.png") });
 // Deep dogfood: light/dark, palette arrows + empty, search empty,
  // keyboard resize, sidebar shortcut, tab close, tiny window.
 await page.setViewportSize({ width: 1440, height: 900 });
-await page.locator("#theme-toggle").click();
+await page.selectOption("#theme-select", "light");
 await page.waitForTimeout(300);
 ok("light theme applies", await page.evaluate(() => document.documentElement.dataset.theme) === "light");
 await page.screenshot({ path: join(shots, "08-light.png") });
-await page.locator("#theme-toggle").click();
+await page.selectOption("#theme-select", "github-dark");
+await page.waitForTimeout(300);
+ok("github dark theme applies", await page.evaluate(() => document.documentElement.dataset.theme) === "github-dark");
+ok("github dark background is Primer canvas", await page.evaluate(() =>
+  getComputedStyle(document.body).backgroundColor) === "rgb(13, 17, 23)");
+ok("github dark persists", await page.evaluate(() => localStorage.getItem("capsid-theme")) === "github-dark");
+await page.screenshot({ path: join(shots, "08b-github-dark.png") });
+await page.reload();
+await page.waitForSelector(".monaco-editor", { timeout: 20000 });
+await page.waitForTimeout(500);
+ok("github dark restored after reload", await page.evaluate(() => document.documentElement.dataset.theme) === "github-dark"
+  && await page.locator("#theme-select").inputValue() === "github-dark");
+await page.selectOption("#theme-select", "dark");
 ok("dark theme returns", await page.evaluate(() => document.documentElement.dataset.theme) === "dark");
 await page.keyboard.press("Control+Shift+P");
 await page.fill("#palette-input", "zzzz-no-command");
