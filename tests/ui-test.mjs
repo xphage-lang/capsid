@@ -6,9 +6,10 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { chromium } from "playwright-core";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("../dist", import.meta.url).pathname;
-const shots = new URL("./screenshots", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../dist", import.meta.url));
+const shots = fileURLToPath(new URL("./screenshots", import.meta.url));
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
   ".webp": "image/webp", ".svg": "image/svg+xml", ".json": "application/json" };
 const server = http.createServer(async (req, res) => {
