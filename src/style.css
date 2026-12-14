@@ -192,3 +192,43 @@ button:focus-visible, select:focus-visible {
 .palette-row { width: 100%; text-align: left; padding: 7px 10px; border-radius: 6px; color: var(--text-secondary); }
 .palette-row:hover, .palette-row.active { background: var(--surface); color: var(--text); }
 @media (max-width: 1024px) { .inspector { display: none; } }
+
+/* Deep dogfood pass: light theme tokens (DESIGN.md), tab close,
+   keyboard resize focus, small-window toolbar, inspector overlay. */
+:root[data-theme="light"] {
+  --bg: #ffffff; --surface: #f7f8fa; --surface-raised: #eceef4;
+  --border: #d8dce6; --text: #1a1d29; --text-secondary: #4a5064;
+  --text-muted: #646b80; --accent: #5248d6; --accent-text: #5248d6;
+  --info: #0b6e7d; --error: #b3263c; --success: #1c6b3c;
+}
+input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.palette-input:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent-text); }
+.tabs { overflow-x: auto; scrollbar-width: thin; }
+.tab { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.tab-close { opacity: .55; border-radius: 4px; padding: 0 3px; line-height: 1; }
+.tab-close:hover { opacity: 1; background: var(--surface-raised); color: var(--text); }
+.btn:disabled { opacity: .55; cursor: wait; }
+.resize-x:focus-visible, .resize-y:focus-visible { background: var(--accent); outline: none; }
+.sidebar[hidden] { display: none; }
+@media (max-width: 1180px) {
+  .palette-open { flex-basis: 180px; }
+  .backend-label { font-size: 0; }
+  .backend-label select { font-size: 12px; }
+}
+@media (max-width: 1024px) {
+  .inspector { position: absolute; right: 0; top: 44px; bottom: 24px; z-index: 20;
+    box-shadow: -12px 0 32px rgba(0,0,0,.35); }
+  .inspector[hidden] { display: none; }
+}
+@media (max-width: 900px) {
+  .app-name, .project { display: none; }
+  .btn { padding: 5px 8px; }
+  .toolbar { gap: 5px; }
+  .titlebar { gap: 6px; padding: 0 8px; }
+}
+@media (max-width: 700px) {
+  .palette-open { display: none; }
+  #format, #inspector-toggle { display: none; }
+  .sidebar { width: 170px; }
+  .statusbar { gap: 10px; overflow: hidden; white-space: nowrap; }
+}
