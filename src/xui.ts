@@ -2,9 +2,12 @@
 // parser, flux preview simulation and local diagnostics.
 //
 // The vocabulary mirrors what the XPhage compiler lowers natively
-// (fusion screens: Orbit/OrbitH/Signal/Mesh/Scaffold containers;
-// Vision/Trigger/Input/Toggle/Slider/Image/Spacer/Divider
-// widgets; weave() chains, atom styles, flux + emit/absorb).
+// (fusion screens: Orbit/OrbitH/Signal/Mesh/Scaffold containers
+// plus BeamBar/NavOrbit/Stream/Veil/Rise/Fan; Vision/Trigger/
+// Input/Toggle/Slider/Image/Spacer/Divider plus the XPhage-style
+// Tick/Choice/PulseBar/Tag/Halo/Beacon/Probe/Glyph widgets;
+// weave() chains, atom styles, forge components, probe/diverge
+// conditionals, repeat, flux + emit/absorb).
 // Unlowerable constructs are hard XP2100 errors in the compiler;
 // Capsid's local checks below catch the common authoring mistakes
 // (unknown widget, undeclared flux binding, emit with no absorb
@@ -12,11 +15,12 @@
 // in both the web preview and the desktop shell, where they merge
 // with real compiler diagnostics. They never replace the compiler.
 
-export const XUI_CONTAINERS = ["Orbit", "OrbitH", "Signal", "Mesh", "Scaffold"];
+export const XUI_CONTAINERS = ["Orbit", "OrbitH", "Signal", "Mesh", "Scaffold", "BeamBar", "NavOrbit", "Stream", "Veil", "Rise", "Fan"];
 export const XUI_WIDGETS = [
   "Vision", "Trigger", "Input", "Toggle", "Slider", "Image", "Spacer", "Divider",
+  "Tick", "Choice", "PulseBar", "Tag", "Halo", "Beacon", "Probe", "Glyph",
 ];
-export const XUI_KEYWORDS = ["fusion", "flux", "emit", "absorb", "weave", "atom", "strand"];
+export const XUI_KEYWORDS = ["fusion", "flux", "emit", "absorb", "weave", "atom", "strand", "forge", "probe", "diverge", "repeat", "shadow", "beam"];
 
 export interface FluxDecl { name: string; type: string; initial: string | number | boolean; line: number; }
 export interface XuiWidget {
@@ -129,6 +133,9 @@ export function xuiDiagnostics(
     out.push({ line: 1, col: 1, code: "XUI001",
       message: "no fusion screen in this .xui file (expected `fusion Name { ... }`)" });
   const known = new Set([...XUI_WIDGETS, ...XUI_CONTAINERS]);
+  // forge components declared in the file are valid calls.
+  for (const m of clean.matchAll(/\bforge\s+([A-Z][A-Za-z0-9_]*)\s*\(/g))
+    known.add(m[1]);
   lines.forEach((ln, i) => {
     for (const call of ln.matchAll(/\b([A-Z][A-Za-z0-9_]*)\s*\(/g)) {
       // Capitalised calls inside the screen that are not Fusion
