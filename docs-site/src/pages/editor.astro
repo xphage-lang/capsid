@@ -11,8 +11,21 @@ import Base from "../layouts/Base.astro";
   XPhage compiler itself: edits are checked automatically and XP
   codes land in the Problems panel with click-to-jump. The VS Code
   extension carries the full <code>xphage lsp</code> experience
-  (completion, hover, definition) today; Capsid's LSP wiring is
-  the next editor stage.</p>
+  (completion, hover, definition) today; Capsid's full LSP client wiring is
+  the next editor stage; completion/hover today are local providers.</p>
+  <p>The <strong>Fusion designer</strong> previews the declarative
+  <code>.xui</code> screen in a phone frame: click a widget to select
+  it, edit its text back into the source, add widgets from the
+  palette, and watch <code>flux</code> state re-render — triggers run
+  their <code>absorb</code> handlers (including guards) against the
+  preview state, toggles flip, and sliders show their value. It is a
+  structural preview of the vocabulary the compiler lowers natively;
+  pixel proof is the engine build itself. Local <code>.xui</code>
+  checks flag unknown widgets, undeclared <code>flux</code> bindings,
+  and <code>emit</code> events with no <code>absorb</code> handler in
+  any open file, in the web preview as well as the desktop shell.
+  Completion and hover cover the Fusion vocabulary, the file's
+  <code>flux</code> variables, and its event names.</p>
   <p>Formatting uses <code>xphage fmt</code> — the same formatter the
   CLI runs, so editor and CI agree byte for byte.</p>
 </Base>
