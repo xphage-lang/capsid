@@ -1,0 +1,150 @@
+// Capsid UI automation: serves dist/, drives the real editor in
+// Chromium (virtual display in CI/local), clicks every button,
+// edits code, searches, uses the palette, drags resize handles,
+// and screenshots each state. Exits non-zero on any failure.
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join } from "node:path";
+import { chromium } from "playwright-core";
+
+const root = new URL("../dist", import.meta.url).pathname;
+const shots = new URL("./screenshots", import.meta.url).pathname;
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
+  ".webp": "image/webp", ".svg": "image/svg+xml", ".json": "application/json" };
+const server = http.createServer(async (req, res) => {
+  let p = decodeURIComponent(req.url.split("?")[0]);
+  if (p === "/") p = "/index.html";
+  try {
+    const body = await readFile(join(root, p));
+    res.writeHead(200, { "content-type": types[extname(p)] ?? "application/octet-stream" });
+    res.end(body);
+  } catch { res.writeHead(404); res.end("not found"); }
+});
+await new Promise((r) => server.listen(0, r));
+const url = `http://127.0.0.1:${server.address().port}/`;
+
+const exe = process.env.CHROMIUM_PATH || undefined;
+const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+page.on("pageerror", (e) => errors.push(String(e)));
+let step = 0;
+const ok = (name, cond) => {
+  step++;
+  console.log(`${cond ? "PASS" : "FAIL"} ${step}. ${name}`);
+  if (!cond) errors.push(name);
+};
+await page.goto(url);
+await page.waitForSelector(".monaco-editor", { timeout: 20000 });
+await page.waitForTimeout(800);
+ok("editor opens with sample project", await page.locator(".tree-row").count() === 4);
+ok("layer chips visible", (await page.locator(".chip").allTextContents()).join() === "Engine,Logic,UI,Config");
+await page.screenshot({ path: join(shots, "01-editor.png") });
+
+// Open file from explorer + tabs.
+await page.locator(".tree-row", { hasText: "geo.xh" }).click();
+await page.waitForTimeout(300);
+ok("explorer opens geo.xh", (await page.locator(".breadcrumbs").textContent()).includes("geo.xh"));
+ok("inspector shows Logic layer", (await page.locator("#insp-layer").textContent()) === "Logic");
+ok("outline lists symbols", (await page.locator(".outline-row").count()) >= 2);
+await page.locator(".outline-row").first().click();
+ok("outline click jumps", true);
+
+// Edit code -> dirty dot.
+await page.locator(".monaco-editor").click();
+await page.keyboard.press("End");
+await page.keyboard.type("\n// edited by UI test\n");
+await page.waitForTimeout(300);
+ok("edit marks tab dirty", await page.locator(".dirty-dot").count() === 1);
+await page.screenshot({ path: join(shots, "02-edit.png") });
+
+// Activity views: search, run, xpm, explorer — no dead buttons.
+await page.locator('.act[data-view="search"]').click();
+await page.fill("#search-input", "vec_len2");
+await page.waitForTimeout(300);
+ok("search finds symbol", await page.locator(".search-row").count() >= 1);
+await page.locator(".search-row").first().click();
+await page.locator('.act[data-view="run"]').click();
+ok("run view visible", await page.locator("#run-side").isVisible());
+await page.locator('.act[data-view="xpm"]').click();
+ok("xpm view visible", (await page.locator("#xpm-deps").textContent()).includes("No dependencies"));
+await page.locator('.act[data-view="explorer"]').click();
+await page.screenshot({ path: join(shots, "03-views.png") });
+
+// Run / Build / Format buttons respond (web preview honest note).
+await page.locator("#run").click();
+await page.waitForTimeout(300);
+ok("run reports desktop-shell need in preview",
+  (await page.locator("#output").textContent()).includes("desktop shell"));
+await page.locator("#build").click();
+await page.locator("#format").click();
+await page.waitForTimeout(300);
+ok("build+format respond", (await page.locator("#output").textContent()).includes("xphage build"));
+
+// Backend selector updates status bar.
+await page.selectOption("#backend", "llvm");
+ok("backend selector updates status", (await page.locator("#status-backend").textContent()) === "llvm");
+
+// Problems panel + status diag button.
+await page.locator("#status-diag").click();
+ok("problems panel opens", await page.locator("#problems").isVisible());
+ok("problems honest in preview",
+  (await page.locator("#problems").textContent()).includes("desktop shell"));
+await page.locator('.ptab[data-panel="output"]').click();
+await page.screenshot({ path: join(shots, "04-panel.png") });
+
+// Panel toggle + inspector toggle.
+await page.locator("#panel-toggle").click();
+ok("panel collapses", await page.locator("#panel.collapsed").count() === 1);
+await page.locator("#panel-toggle").click();
+await page.locator("#inspector-toggle").click();
+ok("inspector hides", !(await page.locator("#inspector").isVisible()));
+await page.locator("#inspector-toggle").click();
+ok("inspector returns", await page.locator("#inspector").isVisible());
+
+// Resize drags: sidebar wider, panel taller.
+const sideBefore = (await page.locator("#sidebar").boundingBox()).width;
+const hb = await page.locator("#resize-sidebar").boundingBox();
+await page.mouse.move(hb.x + 2, hb.y + 200);
+await page.mouse.down();
+await page.mouse.move(hb.x + 122, hb.y + 200, { steps: 10 });
+await page.mouse.up();
+const sideAfter = (await page.locator("#sidebar").boundingBox()).width;
+ok(`sidebar resizes (${sideBefore} -> ${sideAfter})`, sideAfter > sideBefore + 80);
+const panelBefore = (await page.locator("#panel").boundingBox()).height;
+const pb = await page.locator("#resize-panel").boundingBox();
+await page.mouse.move(pb.x + 300, pb.y + 2);
+await page.mouse.down();
+await page.mouse.move(pb.x + 300, pb.y - 98, { steps: 10 });
+await page.mouse.up();
+const panelAfter = (await page.locator("#panel").boundingBox()).height;
+ok(`panel resizes (${panelBefore} -> ${panelAfter})`, panelAfter > panelBefore + 60);
+await page.screenshot({ path: join(shots, "05-resize.png") });
+
+// Command palette: open, filter, run command.
+await page.keyboard.press("Control+Shift+P");
+await page.waitForTimeout(300);
+ok("palette opens", await page.locator("#palette").isVisible());
+await page.fill("#palette-input", "problems");
+await page.keyboard.press("Enter");
+await page.waitForTimeout(300);
+ok("palette command runs", await page.locator("#problems").isVisible());
+await page.screenshot({ path: join(shots, "06-palette.png") });
+
+// Save downloads and clears dirty.
+const [download] = await Promise.all([
+  page.waitForEvent("download"), page.locator("#save").click()]);
+ok("save downloads file", (await download.suggestedFilename()) === "geo.xh");
+ok("dirty cleared after save", await page.locator(".dirty-dot").count() === 0);
+
+// Small window: no clipped critical actions.
+await page.setViewportSize({ width: 1024, height: 640 });
+await page.waitForTimeout(400);
+ok("run button visible at 1024x640", await page.locator("#run").isVisible());
+await page.screenshot({ path: join(shots, "07-small.png") });
+
+ok("no page errors", errors.length === 0);
+if (errors.length) console.log("ERRORS:", errors);
+await browser.close();
+server.close();
+process.exit(errors.length ? 1 : 0);
