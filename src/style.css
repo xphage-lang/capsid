@@ -128,3 +128,67 @@ button:focus-visible, select:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Workbench completion: resize handles, inspector, palette,
+   search/problems rows, restrained motion (DESIGN.md). */
+.palette-open {
+  flex: 0 1 320px; margin: 0 auto; padding: 4px 12px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--bg);
+  color: var(--text-muted); font-size: 12px; text-align: center;
+  transition: color 120ms ease-out, border-color 120ms ease-out;
+}
+.palette-open:hover { color: var(--text); border-color: var(--accent-text); }
+.btn, .act, .tab, .ptab, .tree-row { transition: background-color 120ms ease-out, color 120ms ease-out, transform 80ms ease-out; }
+.btn:active, .act:active { transform: translateY(1px); }
+.dirty-dot { color: var(--info); font-size: 8px; margin-right: 5px; vertical-align: 2px; }
+.resize-x { width: 5px; cursor: col-resize; background: transparent; flex: none; }
+.resize-y { height: 5px; cursor: row-resize; background: transparent; flex: none; }
+.resize-x:hover, .resize-y:hover { background: var(--accent); }
+.inspector {
+  width: 280px; flex: none; background: var(--surface);
+  border-left: 1px solid var(--border); padding: 10px 12px; overflow: auto;
+  animation: slide-in 150ms ease-out;
+}
+@keyframes slide-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+.insp-rows { display: grid; grid-template-columns: 72px 1fr; gap: 4px 10px; margin: 0 4px 12px; }
+.insp-rows dt { color: var(--text-muted); font-size: 12px; }
+.insp-rows dd { margin: 0; color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.outline, .search-results { list-style: none; margin: 0; padding: 0; }
+.outline-row, .search-row, .problem-row {
+  width: 100%; text-align: left; padding: 4px 6px; border-radius: 4px;
+  color: var(--text-secondary); font-size: 12.5px;
+}
+.outline-row:hover, .search-row:hover, .problem-row:hover { background: var(--surface-raised); color: var(--text); }
+.search-input {
+  width: 100%; padding: 6px 8px; border-radius: 6px; margin-bottom: 8px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+}
+.search-text { display: block; color: var(--text-muted); font-size: 11.5px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-btn { display: block; width: 100%; margin: 6px 0; text-align: left; }
+.problem-code { color: var(--error); font-weight: 600; }
+.panel.collapsed { height: 32px !important; }
+.panel.collapsed .output, .panel.collapsed .problems { display: none; }
+.panel-close { margin-left: auto; }
+.status-btn { color: inherit; padding: 0; }
+.status-btn:hover { color: var(--text); }
+.palette {
+  position: fixed; inset: 0; background: rgba(8, 9, 15, .55);
+  display: flex; justify-content: center; align-items: flex-start; z-index: 50;
+}
+.palette[hidden] { display: none; }
+.palette-box {
+  margin-top: 12vh; width: min(560px, 92vw); background: var(--surface-raised);
+  border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+  box-shadow: 0 16px 48px rgba(0,0,0,.5);
+  animation: palette-in 120ms ease-out;
+}
+@keyframes palette-in { from { opacity: 0; transform: scale(.98) translateY(-4px); } to { opacity: 1; transform: none; } }
+.palette-input {
+  width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--border);
+  background: transparent; color: var(--text); font: inherit; outline: none;
+}
+.palette-list { list-style: none; margin: 0; padding: 6px; max-height: 320px; overflow: auto; }
+.palette-row { width: 100%; text-align: left; padding: 7px 10px; border-radius: 6px; color: var(--text-secondary); }
+.palette-row:hover, .palette-row.active { background: var(--surface); color: var(--text); }
+@media (max-width: 1024px) { .inspector { display: none; } }
