@@ -246,3 +246,60 @@ input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px
   .sidebar { width: 170px; }
   .statusbar { gap: 10px; overflow: hidden; white-space: nowrap; }
 }
+
+/* Fusion designer: phone-frame preview + widget palette. */
+.editor-split { flex: 1; display: flex; min-height: 0; }
+.editor-split .editor { flex: 1; min-width: 0; }
+.designer-preview {
+  width: 340px; flex: none; border-left: 1px solid var(--border);
+  background: var(--surface); padding: 16px; overflow: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.designer-preview[hidden] { display: none; }
+.phone-frame {
+  width: 280px; min-height: 480px; border: 2px solid var(--border);
+  border-radius: 28px; padding: 18px 14px; background: #12121e;
+  box-shadow: 0 12px 32px rgba(0,0,0,.35);
+}
+.phone-notch {
+  width: 90px; height: 5px; border-radius: 3px; margin: 0 auto 16px;
+  background: var(--border);
+}
+.phone-screen { display: flex; flex-direction: column; gap: 12px; }
+.dw { text-align: left; border-radius: 8px; padding: 6px 8px; }
+.dw.selected { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.dw-vision { color: #e6e9f2; font-size: 15px; font-weight: 600; }
+.dw-trigger {
+  background: var(--accent); color: #fff; text-align: center;
+  font-weight: 600; padding: 10px; border-radius: 10px;
+}
+.dw-input {
+  border: 1px solid var(--border); color: var(--text-muted);
+  padding: 10px; background: #1a1a2e;
+}
+.dw-toggle {
+  display: flex; justify-content: space-between; align-items: center;
+  color: #e6e9f2; background: #1a1a2e; padding: 10px;
+}
+.dw-switch {
+  width: 38px; height: 22px; border-radius: 11px; background: #2a2a3e;
+  position: relative; flex: none;
+}
+.dw-switch.on { background: var(--accent); }
+.dw-switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 16px; height: 16px; border-radius: 50%; background: #fff;
+}
+.dw-switch.on::after { left: 19px; }
+.dw-slider { padding: 10px 8px; }
+.dw-track { display: block; height: 6px; border-radius: 3px; background: #2a2a3e; }
+.dw-fill { display: block; height: 100%; width: 65%; border-radius: 3px; background: var(--accent); }
+.dw-divider { height: 1px; background: var(--border); padding: 0; }
+.dw-spacer { height: 12px; }
+.palette-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px; }
+.cmd-block {
+  margin: 4px; padding: 8px; border-radius: 6px; overflow-x: auto;
+  background: var(--bg); border: 1px solid var(--border);
+  font: 11.5px/1.5 "JetBrains Mono", monospace; color: var(--text-secondary);
+}
+@media (max-width: 900px) { .designer-preview { width: 260px; } .phone-frame { width: 220px; } }

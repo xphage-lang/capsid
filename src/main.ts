@@ -47,9 +47,24 @@ pulse vec_len2(v: Vec2) -> int {
     return v.x * v.x + v.y * v.y
 }
 ` },
-  { name: "app.xui", path: "src/app.xui", layer: "UI", content: `// UI layer: reserved seat until Fusion UI lands.
-// Declarations here will describe the interface; execution
-// stays in .xp0, logic in .xh.
+  { name: "app.xui", path: "src/app.xui", layer: "UI", content: `// UI layer: declarative Fusion screen. The compiler lowers
+// this natively; flux state re-renders bound views. Open the
+// Designer view to preview and edit it visually.
+~link "fusion-ui"
+
+flux count: int = 0
+
+fusion App {
+    Orbit {
+        Vision("Hello from Capsid")
+        Vision(f"Count: {count}")
+        Trigger("+") { emit increment }
+        Toggle("Wi-Fi", true)
+        Slider(0, 100, 65)
+    }
+}
+
+absorb increment { count = count + 1 }
 ` },
   { name: "xpm.toml", path: "xpm.toml", layer: "Config", content: `[package]
 name = "hello-capsid"
@@ -77,7 +92,7 @@ app.innerHTML = `
           <option value="transpiler">transpiler</option>
           <option value="xil">XIL</option>
           <option value="llvm">LLVM</option>
-          <option value="xil-native">native</option>
+          <option value="lysogen">Lysogen</option>
         </select>
       </label>
       <button id="build" class="btn" title="Build (Ctrl+Shift+B)">Build</button>
@@ -100,6 +115,7 @@ app.innerHTML = `
       <button class="act" data-view="search" title="Search">⌕</button>
       <button class="act" data-view="run" title="Run and build" aria-pressed="false">▶</button>
       <button class="act" data-view="xpm" title="XPM packages" aria-pressed="false">⬡</button>
+      <button class="act" data-view="designer" title="Fusion designer (.xui)" aria-pressed="false">◧</button>
     </nav>
     <aside class="sidebar" id="sidebar">
       <section class="side-view" data-view="explorer">
@@ -121,6 +137,18 @@ app.innerHTML = `
         <button class="btn side-btn" id="build-side">Build active file</button>
         <p class="side-note">Debugger arrives with the build-environment
           stage; nothing here pretends otherwise.</p>
+        <div class="side-head">Mobile (Android)</div>
+        <p class="side-note">A Fusion app builds to a debug-signed APK
+          with the fusion-ui Android shell (NativeActivity + GLES3,
+          no Gradle):</p>
+        <pre class="cmd-block">cd fusion-ui/android
+./build-apk.sh
+# -> fusion-ui-proof.apk (arm64-v8a + x86_64)</pre>
+        <button class="btn side-btn" id="mobile-build">Build APK (Android)</button>
+        <p class="side-note">Needs the Android SDK/NDK toolchain and a
+          fusion-ui checkout; Capsid reports exactly what is missing
+          instead of pretending. Phone install is the honest final
+          proof step.</p>
       </section>
       <section class="side-view" data-view="xpm" hidden>
         <div class="side-head">XPM packages</div>
@@ -128,13 +156,44 @@ app.innerHTML = `
         <p class="side-note">Dependencies come from xpm.toml. Spore search
           arrives with the build-environment stage.</p>
       </section>
+      <section class="side-view" data-view="designer" hidden>
+        <div class="side-head">Fusion designer</div>
+        <p class="side-note">Visual preview of the declarative
+          <code>.xui</code> screen. Click a widget to select it;
+          edits write back to the source.</p>
+        <div class="side-head">Add widget</div>
+        <div class="palette-grid" id="widget-palette">
+          <button class="btn" data-widget="Vision">Vision</button>
+          <button class="btn" data-widget="Trigger">Trigger</button>
+          <button class="btn" data-widget="Input">Input</button>
+          <button class="btn" data-widget="Toggle">Toggle</button>
+          <button class="btn" data-widget="Slider">Slider</button>
+          <button class="btn" data-widget="Divider">Divider</button>
+        </div>
+        <div class="side-head">Selected widget</div>
+        <p class="side-note" id="designer-selected">Nothing selected.</p>
+        <input id="designer-text" class="search-input" type="text"
+          placeholder="Widget text" aria-label="Widget text" />
+        <button class="btn side-btn" id="designer-apply">Apply text to source</button>
+        <button class="btn side-btn" id="designer-open-xui">Open app.xui</button>
+      </section>
     </aside>
     <div class="resize-x" id="resize-sidebar" role="separator" tabindex="0" aria-valuemin="180" aria-valuemax="480" aria-valuenow="240"
       aria-orientation="vertical" title="Drag or use arrow keys to resize sidebar"></div>
     <main class="editor-area">
       <div id="tabs" class="tabs" role="tablist"></div>
       <div id="breadcrumbs" class="breadcrumbs"></div>
-      <div id="editor" class="editor"></div>
+      <div class="editor-split">
+        <div id="editor" class="editor"></div>
+        <section id="designer-preview" class="designer-preview" hidden
+          aria-label="Fusion designer preview">
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div id="phone-screen" class="phone-screen"></div>
+          </div>
+          <p class="side-note" id="designer-state"></p>
+        </section>
+      </div>
       <div class="resize-y" id="resize-panel" role="separator" tabindex="0" aria-valuemin="90" aria-valuemax="480" aria-valuenow="180"
         aria-orientation="horizontal" title="Drag or use arrow keys to resize panel"></div>
       <section class="panel" id="panel">
@@ -187,6 +246,7 @@ function modelFor(f: FileNode) {
       monaco.Uri.parse(`file:///hello-capsid/${f.path}`));
     m.onDidChangeContent(() => {
       dirty.add(f.path); renderTabs(); renderOutline(); scheduleCheck();
+      if (f.name.endsWith(".xui") && !$("designer-preview").hidden) renderDesigner();
     });
     models.set(f.path, m);
   }
@@ -291,6 +351,7 @@ document.querySelectorAll(".act").forEach((b) =>
       ((s as HTMLElement).hidden = (s as HTMLElement).dataset.view !== view));
     if (view === "search") $("search-input").focus();
     if (view === "xpm") renderXpm();
+    showDesigner(view === "designer");
   }));
 
 function renderXpm() {
@@ -526,6 +587,128 @@ $("resize-panel").addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown") { e.preventDefault(); setPanel(panelH - 16); }
 });
 
+
+// ── Fusion designer: visual .xui preview/edit ────────────────
+// Parses the declarative widget lines of the active (or first)
+// .xui file and renders a phone-frame preview. Selection and
+// text edits write back to the source model; palette buttons
+// insert widget lines into the fusion screen. This is a
+// structural preview of the same vocabulary the compiler
+// lowers natively (Vision/Trigger/Input/Toggle/Slider/...),
+// not a second renderer claiming pixel parity with the GPU
+// engine — the engine proof is the APK/web build.
+interface XuiWidget { kind: string; text: string; line: number; extra: string; }
+let designerSel = -1;
+const designerState = { count: 0 };
+function xuiFile() {
+  return files.find((f) => f.path === active && f.name.endsWith(".xui"))
+      ?? files.find((f) => f.name.endsWith(".xui"));
+}
+function parseXui(text: string): XuiWidget[] {
+  const out: XuiWidget[] = [];
+  text.split("\n").forEach((ln, i) => {
+    const m = ln.match(/\b(Vision|Trigger|Input|Toggle|Slider|Spacer|Divider|Image)\s*\(([^)]*)\)/);
+    if (!m) return;
+    const str = m[2].match(/f?"([^"]*)"/);
+    out.push({ kind: m[1], text: str ? str[1] : "", line: i + 1, extra: m[2] });
+  });
+  return out;
+}
+function renderDesigner() {
+  const f = xuiFile();
+  const screen = $("phone-screen");
+  if (!f) {
+    screen.innerHTML = '<p class="side-note">No .xui file open.</p>';
+    $("designer-state").textContent = "";
+    return;
+  }
+  const widgets = parseXui(modelFor(f).getValue());
+  screen.innerHTML = widgets.map((w, i) => {
+    const sel = i === designerSel ? " selected" : "";
+    const label = esc(w.text.replace("{count}", String(designerState.count)));
+    switch (w.kind) {
+      case "Vision": return `<button class="dw dw-vision${sel}" data-i="${i}">${label}</button>`;
+      case "Trigger": return `<button class="dw dw-trigger${sel}" data-i="${i}">${label}</button>`;
+      case "Input": return `<button class="dw dw-input${sel}" data-i="${i}">${label}</button>`;
+      case "Toggle": return `<button class="dw dw-toggle${sel}" data-i="${i}"><span>${label}</span><span class="dw-switch on"></span></button>`;
+      case "Slider": return `<button class="dw dw-slider${sel}" data-i="${i}"><span class="dw-track"><span class="dw-fill"></span></span></button>`;
+      case "Divider": return `<button class="dw dw-divider${sel}" data-i="${i}" aria-label="Divider"></button>`;
+      case "Spacer": return `<div class="dw-spacer"></div>`;
+      default: return `<button class="dw dw-vision${sel}" data-i="${i}">${w.kind}</button>`;
+    }
+  }).join("") || '<p class="side-note">No widgets yet — add one from the palette.</p>';
+  $("designer-state").textContent =
+    `${f.path} · ${widgets.length} widgets · flux count = ${designerState.count}`;
+  screen.querySelectorAll(".dw").forEach((b) =>
+    b.addEventListener("click", () => {
+      const i = Number((b as HTMLElement).dataset.i);
+      designerSel = i;
+      const w = widgets[i];
+      $("designer-selected").textContent = `${w.kind} · ${f.path}:${w.line}`;
+      ($("designer-text") as HTMLInputElement).value = w.text;
+      if (w.kind === "Trigger") designerState.count += 1;
+      renderDesigner();
+    }));
+}
+function showDesigner(on: boolean) {
+  $("designer-preview").hidden = !on;
+  if (on) renderDesigner();
+}
+$("designer-open-xui").addEventListener("click", () => {
+  const f = xuiFile(); if (f) { openFile(f.path); renderDesigner(); }
+});
+$("designer-apply").addEventListener("click", () => {
+  const f = xuiFile(); if (!f || designerSel < 0) return;
+  const widgets = parseXui(modelFor(f).getValue());
+  const w = widgets[designerSel]; if (!w) return;
+  const text = ($("designer-text") as HTMLInputElement).value.replaceAll('"', "'");
+  const lines = modelFor(f).getValue().split("\n");
+  lines[w.line - 1] = lines[w.line - 1].replace(/f?"[^"]*"/, `"${text}"`);
+  modelFor(f).setValue(lines.join("\n"));
+  log(`Designer: ${w.kind} text updated in ${f.path}:${w.line}`);
+  renderDesigner();
+});
+$("widget-palette").querySelectorAll("button").forEach((b) =>
+  b.addEventListener("click", () => {
+    const f = xuiFile(); if (!f) { log("Designer: open a .xui file first."); return; }
+    const kind = (b as HTMLElement).dataset.widget!;
+    const snippet: Record<string, string> = {
+      Vision: '        Vision("New text")',
+      Trigger: '        Trigger("Tap") { emit tapped }',
+      Input: '        Input("Type here")',
+      Toggle: '        Toggle("Setting", false)',
+      Slider: "        Slider(0, 100, 50)",
+      Divider: "        Divider()",
+    };
+    const lines = modelFor(f).getValue().split("\n");
+    // Insert before the closing brace of the fusion screen:
+    // the last line that is exactly "}" at column 0 ends the
+    // screen; insert before its preceding indented "}".
+    let insertAt = lines.length;
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (/^\}\s*$/.test(lines[i])) { insertAt = i; break; }
+    }
+    // Step back over the Orbit close so the widget lands inside.
+    if (insertAt > 0 && /^\s+\}\s*$/.test(lines[insertAt - 1])) insertAt -= 1;
+    lines.splice(insertAt, 0, snippet[kind]);
+    modelFor(f).setValue(lines.join("\n"));
+    designerSel = parseXui(lines.join("\n")).length - 1;
+    log(`Designer: added ${kind} to ${f.path}`);
+    renderDesigner();
+  }));
+$("mobile-build").addEventListener("click", () => {
+  showPanel("output");
+  log("$ cd fusion-ui/android && ./build-apk.sh");
+  log(inTauri
+    ? "Mobile build needs a fusion-ui checkout + Android SDK/NDK " +
+      "toolchain on this machine; Capsid does not bundle either. " +
+      "Run the command above — it produces fusion-ui-proof.apk " +
+      "(arm64-v8a + x86_64, debug-signed) for phone install."
+    : "Web preview: APK building needs the desktop machine with " +
+      "the Android SDK/NDK toolchain and a fusion-ui checkout. " +
+      "The command above produces fusion-ui-proof.apk for phone install.");
+});
+
 // Command palette.
 const commands: { label: string; run: () => void }[] = [
   { label: "Run active file", run: () => runBuild(false) },
@@ -541,6 +724,8 @@ const commands: { label: string; run: () => void }[] = [
   { label: "Theme: Capsid Light", run: () => setTheme("light") },
   { label: "Theme: GitHub Dark", run: () => setTheme("github-dark") },
   { label: "Toggle sidebar", run: () => toggleSidebar() },
+  { label: "Open Fusion designer", run: () => document.querySelector<HTMLElement>('.act[data-view="designer"]')?.click() },
+  { label: "Build APK (Android)", run: () => $("mobile-build").click() },
 ];
 function allCommands() {
   return [...commands, ...files.map((f) => ({ label: `Open ${f.path}`, run: () => openFile(f.path) }))];

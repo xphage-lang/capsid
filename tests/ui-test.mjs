@@ -204,6 +204,37 @@ await page.waitForTimeout(300);
 await page.screenshot({ path: join(shots, "10-large.png") });
 ok("large window editor visible", await page.locator(".monaco-editor").isVisible());
 
+// Fusion designer: preview, select, flux trigger, add widget, edit text.
+await page.setViewportSize({ width: 1440, height: 900 });
+await page.locator('.act[data-view="designer"]').click();
+await page.waitForTimeout(400);
+ok("designer preview visible", await page.locator("#designer-preview").isVisible());
+ok("designer renders xui widgets", await page.locator(".dw").count() >= 5);
+await page.screenshot({ path: join(shots, "11-designer.png") });
+await page.locator(".dw-trigger").first().click();
+await page.waitForTimeout(200);
+ok("trigger increments flux count in preview",
+  (await page.locator("#phone-screen").textContent()).includes("Count: 1"));
+await page.locator('.dw-vision').first().click();
+await page.fill("#designer-text", "Edited in designer");
+await page.locator("#designer-apply").click();
+await page.waitForTimeout(300);
+ok("designer text edit writes to preview",
+  (await page.locator("#phone-screen").textContent()).includes("Edited in designer"));
+const dwBefore = await page.locator(".dw").count();
+await page.locator('#widget-palette button[data-widget="Vision"]').click();
+await page.waitForTimeout(300);
+ok("palette adds widget", await page.locator(".dw").count() === dwBefore + 1);
+await page.screenshot({ path: join(shots, "12-designer-edit.png") });
+// Mobile build button reports honestly in preview.
+await page.locator('.act[data-view="run"]').click();
+await page.locator("#mobile-build").click();
+await page.waitForTimeout(300);
+ok("mobile build honest note",
+  (await page.locator("#output").textContent()).includes("fusion-ui-proof.apk"));
+ok("designer preview hides on view switch",
+  !(await page.locator("#designer-preview").isVisible()));
+
 ok("no page errors", errors.length === 0);
 if (errors.length) console.log("ERRORS:", errors);
 await browser.close();

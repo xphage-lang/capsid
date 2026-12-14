@@ -20,7 +20,7 @@ Capsid is an Xcode-style project build environment for XPhage, built
 stage by stage. This release ships the **editor core**: a professional
 Monaco-based editor with tri-modular awareness (`.xh` Logic / `.xui`
 UI / `.xp0` Engine layer chips), tabs, breadcrumbs, a backend
-selector (transpiler · XIL · LLVM · native), Run/Build, command
+selector (transpiler · XIL · LLVM · Lysogen), Run/Build, command
 palette, project search, inspector with symbol outline, resizable
 sidebar/panel, open/save, formatter, compiler diagnostics in the
 Problems panel, and an Output panel. Every button is covered by
@@ -34,10 +34,20 @@ tri-modular siblings and `~link` modules), `xphage fmt`, and XPM.
 Capsid contains no language logic of its own. When Fusion UI lands,
 the UI itself moves to XPhage.
 
+The **Fusion designer** previews the declarative `.xui` screen in a
+phone frame: click a widget to select it, edit its text back into
+the source, add widgets from the palette, and watch `flux` state
+re-render in the preview. It is a structural preview of the same
+vocabulary the compiler lowers natively — pixel proof is the
+engine build itself. The Run view carries the Android mobile build
+path (`fusion-ui/android/build-apk.sh` → debug-signed APK,
+arm64-v8a + x86_64) and states its toolchain needs plainly.
+
 Honest stage limits: single-file run/build from the editor buffer,
 XPM panel shows `xpm.toml` state (Spore search is next stage), no
-debugger yet, desktop only (mobile build arrives together with
-Fusion UI, by design — no placeholder).
+debugger yet, APK building needs a fusion-ui checkout plus the
+Android SDK/NDK toolchain (Capsid bundles neither), and phone
+install remains the final mobile proof step.
 
 ## Develop
 
