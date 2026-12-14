@@ -578,7 +578,8 @@ $("palette-input").addEventListener("keydown", (e) => {
 });
 $("palette").addEventListener("click", (e) => { if (e.target === $("palette")) closePalette(); });
 
-// Keyboard shortcuts.
+// Keyboard shortcuts. Capture phase: Monaco stops propagation of
+// some Ctrl keys (e.g. Ctrl+B on macOS) before bubble listeners run.
 window.addEventListener("keydown", (e) => {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === "p") { e.preventDefault(); openPalette(); }
@@ -590,13 +591,8 @@ window.addEventListener("keydown", (e) => {
   else if (mod && e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); document.querySelector<HTMLElement>('.act[data-view="search"]')?.click(); }
   else if (mod && e.key.toLowerCase() === "b") { e.preventDefault(); toggleSidebar(); }
   else if (e.shiftKey && e.altKey && e.key.toLowerCase() === "f") { e.preventDefault(); format(); }
-});
+}, true);
 editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runBuild(false));
-// Monaco consumes some Ctrl keys itself (e.g. Ctrl+B on macOS),
-// so bind workbench shortcuts as editor commands too.
-editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB, () => toggleSidebar());
-editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyJ, () => $("panel-toggle").click());
-editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyP, () => openPalette());
 
 if (inTauri) {
   invoke<string>("toolchain_version", {})
