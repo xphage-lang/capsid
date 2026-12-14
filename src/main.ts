@@ -82,7 +82,13 @@ app.innerHTML = `
       </label>
       <button id="build" class="btn" title="Build (Ctrl+Shift+B)">Build</button>
       <button id="run" class="btn btn-primary" title="Run (Ctrl+Enter)">▶ Run</button>
-      <button id="theme-toggle" class="btn" title="Toggle light/dark theme" aria-pressed="false">Light</button>
+      <label class="backend-label theme-label">Theme
+        <select id="theme-select" aria-label="Theme">
+          <option value="dark">Capsid Dark</option>
+          <option value="light">Capsid Light</option>
+          <option value="github-dark">GitHub Dark</option>
+        </select>
+      </label>
       <button id="inspector-toggle" class="btn" title="Toggle inspector" aria-pressed="true">Inspector</button>
     </div>
     <input id="file-input" type="file" multiple hidden
@@ -530,7 +536,9 @@ const commands: { label: string; run: () => void }[] = [
   { label: "Show output", run: () => showPanel("output") },
   { label: "Toggle inspector", run: () => $("inspector-toggle").click() },
   { label: "Toggle panel", run: () => $("panel-toggle").click() },
-  { label: "Toggle light/dark theme", run: () => $("theme-toggle").click() },
+  { label: "Theme: Capsid Dark", run: () => setTheme("dark") },
+  { label: "Theme: Capsid Light", run: () => setTheme("light") },
+  { label: "Theme: GitHub Dark", run: () => setTheme("github-dark") },
   { label: "Toggle sidebar", run: () => toggleSidebar() },
 ];
 function allCommands() {
@@ -590,17 +598,24 @@ if (inTauri) {
     .catch(() => { $("status-mode").textContent = "XPhage not found"; });
   scheduleCheck();
 }
-function setTheme(light: boolean) {
-  document.documentElement.dataset.theme = light ? "light" : "dark";
-  monaco.editor.setTheme(light ? "capsid-light" : "capsid-dark");
-  const b = $("theme-toggle");
-  b.textContent = light ? "Dark" : "Light";
-  b.setAttribute("aria-pressed", String(light));
-  try { localStorage.setItem("capsid-theme", light ? "light" : "dark"); } catch { /* private mode */ }
+type ThemeName = "dark" | "light" | "github-dark";
+const monacoThemes: Record<ThemeName, string> = {
+  dark: "capsid-dark", light: "capsid-light", "github-dark": "github-dark",
+};
+function setTheme(name: ThemeName) {
+  document.documentElement.dataset.theme = name;
+  monaco.editor.setTheme(monacoThemes[name]);
+  ($("theme-select") as HTMLSelectElement).value = name;
+  try { localStorage.setItem("capsid-theme", name); } catch { /* private mode */ }
 }
-$("theme-toggle").addEventListener("click", () =>
-  setTheme(document.documentElement.dataset.theme !== "light"));
-setTheme((() => { try { return localStorage.getItem("capsid-theme") === "light"; } catch { return false; } })());
+$("theme-select").addEventListener("change", (e) =>
+  setTheme((e.target as HTMLSelectElement).value as ThemeName));
+setTheme((() => {
+  try {
+    const saved = localStorage.getItem("capsid-theme");
+    return saved === "light" || saved === "github-dark" ? saved : "dark";
+  } catch { return "dark"; }
+})());
 window.addEventListener("beforeunload", (e) => {
   if (dirty.size) e.preventDefault();
 });
