@@ -303,3 +303,9 @@ input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px
   font: 11.5px/1.5 "JetBrains Mono", monospace; color: var(--text-secondary);
 }
 @media (max-width: 900px) { .designer-preview { width: 260px; } .phone-frame { width: 220px; } }
+.dw-image {
+  min-height: 72px; display: flex; align-items: center; justify-content: center;
+  color: #8a8aa3; background: linear-gradient(135deg, #1a1a2e, #23233d);
+  border: 1px dashed var(--border); font-size: 12px;
+}
+button.dw-spacer { height: 12px; background: transparent; }
