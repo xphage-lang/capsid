@@ -20,8 +20,12 @@ Capsid is an Xcode-style project build environment for XPhage, built
 stage by stage. This release ships the **editor core**: a professional
 Monaco-based editor with tri-modular awareness (`.xh` Logic / `.xui`
 UI / `.xp0` Engine layer chips), tabs, breadcrumbs, a backend
-selector (transpiler · XIL · LLVM · native), Run/Build, and an
-Output/Problems panel.
+selector (transpiler · XIL · LLVM · native), Run/Build, command
+palette, project search, inspector with symbol outline, resizable
+sidebar/panel, open/save, formatter, compiler diagnostics in the
+Problems panel, and an Output panel. Every button is covered by
+the UI automation suite (`tests/ui-test.mjs`, virtual display +
+screenshots in CI).
 
 Architecture: the shell is Tauri (Rust glue) + Monaco (TypeScript
 UI); the brain is the XPhage ecosystem itself — the compiler,
