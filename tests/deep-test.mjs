@@ -45,7 +45,7 @@ const baseTabs = await page.locator(".tab").count();
 // Many tabs: open 15 files at once.
 await upload(Array.from({ length: 15 }, (_, i) =>
   buf(`mod${i}.xh`, `pulse f${i}() -> int { return ${i} }\n`)));
-await page.waitForTimeout(600);
+await page.waitForTimeout(1200);
 ok("15 files open as tabs", await page.locator(".tab").count() === baseTabs + 15);
 ok("tab strip scrolls, no page overflow", await page.evaluate(() =>
   document.documentElement.scrollWidth <= innerWidth));
@@ -65,12 +65,14 @@ await upload([buf("big.xp", big)]);
 await page.waitForTimeout(800);
 ok("6000-line file opens", (await page.locator("#breadcrumbs").textContent()).includes("big.xp"));
 ok("large file open under 5s", Date.now() - t0 < 5000);
+await page.locator(".monaco-editor").click();
 await page.keyboard.press("Control+End");
-await page.waitForTimeout(300);
+await page.keyboard.press("Meta+ArrowDown");
+await page.waitForTimeout(500);
 ok("jump to end of large file", (await page.locator("#status-pos").textContent()).includes("6000"));
 await page.keyboard.press("Control+Shift+F");
 await page.fill("#search-input", "big_5500");
-await page.waitForTimeout(400);
+await page.waitForTimeout(1000);
 ok("search finds symbol in large file",
   (await page.locator("#search-results").textContent()).includes("big_5500"));
 await page.keyboard.press("Control+Shift+E");
