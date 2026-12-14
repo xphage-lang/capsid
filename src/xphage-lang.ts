@@ -82,6 +82,39 @@ export function registerXPhage() {
       "editor.lineHighlightBackground": "#1B1E2A",
     },
   });
+  // GitHub Dark (Primer dark default + GitHub syntax colours).
+  monaco.editor.defineTheme("github-dark", {
+    base: "vs-dark",
+    inherit: true,
+    rules: [
+      { token: "keyword", foreground: "FF7B72" },
+      { token: "type", foreground: "FFA657" },
+      { token: "string", foreground: "A5D6FF" },
+      { token: "number", foreground: "79C0FF" },
+      { token: "comment", foreground: "8B949E", fontStyle: "italic" },
+      { token: "function", foreground: "D2A8FF" },
+      { token: "identifier", foreground: "E6EDF3" },
+      { token: "operator", foreground: "FF7B72" },
+    ],
+    colors: {
+      "editor.background": "#0D1117",
+      "editor.foreground": "#E6EDF3",
+      "editorLineNumber.foreground": "#6E7681",
+      "editorLineNumber.activeForeground": "#E6EDF3",
+      "editorCursor.foreground": "#58A6FF",
+      "editor.selectionBackground": "#1F6FEB4D",
+      "editor.lineHighlightBackground": "#161B22",
+      "editorIndentGuide.background1": "#21262D",
+      "editorIndentGuide.activeBackground1": "#30363D",
+      "editorWidget.background": "#161B22",
+      "editorWidget.border": "#30363D",
+      "editorSuggestWidget.background": "#161B22",
+      "editorSuggestWidget.border": "#30363D",
+      "editorSuggestWidget.selectedBackground": "#1F6FEB33",
+      "editorHoverWidget.background": "#161B22",
+      "editorHoverWidget.border": "#30363D",
+    },
+  });
   monaco.editor.defineTheme("capsid-light", {
     base: "vs",
     inherit: true,
