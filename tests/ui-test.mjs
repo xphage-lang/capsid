@@ -226,6 +226,66 @@ await page.locator('#widget-palette button[data-widget="Vision"]').click();
 await page.waitForTimeout(300);
 ok("palette adds widget", await page.locator(".dw").count() === dwBefore + 1);
 await page.screenshot({ path: join(shots, "12-designer-edit.png") });
+
+// .xui completion stage: flux bindings for every declared var,
+// guarded absorb handlers, toggle/slider/image preview state.
+ok("designer binds str flux in preview",
+  (await page.locator("#phone-screen").textContent()).includes("Hello from Capsid")
+  || (await page.locator("#phone-screen").textContent()).includes("Edited in designer"));
+ok("designer state lists all flux",
+  (await page.locator("#designer-state").textContent()).includes("title = Capsid"));
+ok("designer renders image widget", await page.locator(".dw-image").count() >= 1);
+ok("slider fill reflects value", await page.evaluate(() =>
+  document.querySelector(".dw-fill")?.style.width === "65%"));
+await page.locator(".dw-toggle").first().click();
+await page.waitForTimeout(200);
+ok("toggle flips in preview", await page.locator(".dw-switch.on").count() === 0);
+await page.locator(".dw-toggle").first().click();
+await page.waitForTimeout(200);
+ok("toggle flips back", await page.locator(".dw-switch.on").count() === 1);
+// Decrement is guarded at 0: count is 1, two clicks -> 0, never -1.
+const triggers = page.locator(".dw-trigger");
+await triggers.nth(1).click(); await page.waitForTimeout(200);
+await triggers.nth(1).click(); await page.waitForTimeout(200);
+ok("guarded absorb stops at zero",
+  (await page.locator("#phone-screen").textContent()).includes("Count: 0"));
+await page.locator("#designer-reset").click();
+await page.waitForTimeout(200);
+ok("reset restores flux initials",
+  (await page.locator("#designer-state").textContent()).includes("count = 0"));
+// Local .xui diagnostics: break the screen, Problems must flag it.
+await page.locator("#designer-open-xui").click();
+await page.waitForTimeout(300);
+ok("outline lists fusion/flux/absorb",
+  (await page.locator("#outline").textContent()).includes("fusion App"));
+await page.locator(".monaco-editor").click();
+await page.keyboard.press("Control+End");
+await page.keyboard.type('\nVision(f"{missing}")\nBogus("x")\n');
+await page.waitForTimeout(500);
+await page.locator("#status-diag").click();
+await page.waitForTimeout(200);
+const problems = await page.locator("#problems").textContent();
+ok("xui diagnostics flag undeclared flux", problems.includes("XUI003"));
+ok("xui diagnostics flag unknown widget", problems.includes("XUI002"));
+await page.screenshot({ path: join(shots, "13-xui-diagnostics.png") });
+await page.locator(".monaco-editor").click();
+await page.keyboard.press("Control+End");
+for (let i = 0; i < 4; i++) await page.keyboard.press("Control+Shift+k");
+await page.waitForTimeout(500);
+ok("xui diagnostics clear after cleanup",
+  !(await page.locator("#problems").textContent()).includes("XUI003"));
+// Completion: Ctrl+Space in the .xui file offers Fusion widgets.
+await page.locator(".monaco-editor").click();
+await page.keyboard.press("Control+End");
+await page.keyboard.type("\nVis");
+await page.keyboard.press("Control+Space");
+await page.waitForTimeout(600);
+ok("xui completion offers Vision",
+  (await page.locator(".suggest-widget").textContent().catch(() => "")).includes("Vision"));
+await page.screenshot({ path: join(shots, "14-xui-completion.png") });
+await page.keyboard.press("Escape");
+await page.keyboard.press("Control+Shift+k");
+await page.waitForTimeout(300);
 // Mobile build button reports honestly in preview.
 await page.locator('.act[data-view="run"]').click();
 await page.locator("#mobile-build").click();
