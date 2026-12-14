@@ -4,11 +4,15 @@ import Base from "../layouts/Base.astro";
 <Base title="Editor">
   <h1>The editor</h1>
   <p>Monaco editing with XPhage syntax highlighting, connected tabs,
-  breadcrumbs, and sticky scope scroll. The language server is the
-  compiler's own <code>xphage lsp</code>: live diagnostics with XP
-  codes, completion (keywords, declarations, <code>~link</code>
-  modules), hover signatures, and go-to-definition across
-  tri-modular siblings and linked stdlib modules.</p>
+  breadcrumbs, sticky scope scroll, a resizable sidebar and panel,
+  an inspector with file layer and symbol outline, project search,
+  and a command palette (Ctrl+Shift+P).</p>
+  <p>In the desktop shell, diagnostics come from the installed
+  XPhage compiler itself: edits are checked automatically and XP
+  codes land in the Problems panel with click-to-jump. The VS Code
+  extension carries the full <code>xphage lsp</code> experience
+  (completion, hover, definition) today; Capsid's LSP wiring is
+  the next editor stage.</p>
   <p>Formatting uses <code>xphage fmt</code> — the same formatter the
   CLI runs, so editor and CI agree byte for byte.</p>
 </Base>
