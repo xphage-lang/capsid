@@ -2,7 +2,7 @@
 // unicode/long lines, dirty-close recovery, keyboard-only flow,
 // theme cycling. Serves dist/ like ui-test.mjs.
 import http from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { chromium } from "playwright-core";
 import { fileURLToPath } from "node:url";
@@ -28,10 +28,14 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
+let dialogAction = "accept";
+page.on("dialog", (d) => { dialogAction === "accept" ? d.accept() : d.dismiss(); });
 let step = 0;
+const results = [];
 const ok = (name, cond) => {
   step++;
-  console.log(`${cond ? "PASS" : "FAIL"} ${step}. ${name}`);
+  results.push(`${cond ? "PASS" : "FAIL"} ${step}. ${name}`);
+  console.log(results[results.length - 1]);
   if (!cond) errors.push(name);
 };
 const upload = (files) => page.locator("#file-input").setInputFiles(files);
@@ -88,11 +92,11 @@ await page.locator(".monaco-editor").click();
 await page.keyboard.type("// dirty edit\n");
 await page.waitForTimeout(300);
 const tabsDirty = await page.locator(".tab").count();
-page.once("dialog", (d) => d.dismiss());
+dialogAction = "dismiss";
 await page.locator(".tab.active .tab-close").click();
 await page.waitForTimeout(300);
 ok("dirty close dismissed keeps tab", await page.locator(".tab").count() === tabsDirty);
-page.once("dialog", (d) => d.accept());
+dialogAction = "accept";
 await page.locator(".tab.active .tab-close").click();
 await page.waitForTimeout(300);
 ok("dirty close accepted closes tab", await page.locator(".tab").count() === tabsDirty - 1);
@@ -100,7 +104,7 @@ ok("dirty close accepted closes tab", await page.locator(".tab").count() === tab
 // Close down to one file: last tab refuses to close.
 let guard = 40;
 while (await page.locator(".tab").count() > 1 && guard-- > 0) {
-  page.once("dialog", (d) => d.accept());
+  dialogAction = "accept";
   await page.locator(".tab-close").first().click();
   await page.waitForTimeout(120);
 }
@@ -150,6 +154,7 @@ ok("editor visible at 2560x1440", await page.locator(".monaco-editor").isVisible
 
 ok("no page errors", errors.length === 0);
 if (errors.length) console.log("ERRORS:", errors);
+await writeFile(join(shots, "deep-results.txt"), results.join("\n") + "\n");
 await browser.close();
 server.close();
 process.exit(errors.length ? 1 : 0);
